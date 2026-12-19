@@ -1,236 +1,172 @@
-# 🥥 cocobot `v3.9.0`
+# cocobot
 
-![GitLab Release](https://img.shields.io/gitlab/v/release/thailand-discord%2Fbots%2Fcocobot?style=flat&label=version&color=%23d87630&link=https%3A%2F%2Fgitlab.com%2Fthailand-discord%2Fbots%2Fcocobot/-/releases) [![pipeline status](https://gitlab.com/thailand-discord/bots/cocobot/badges/main/pipeline.svg)](https://gitlab.com/thailand-discord/bots/cocobot/-/commits/main) ![GitLab License](https://img.shields.io/gitlab/license/thailand-discord%2Fbots%2Fcocobot?style=flat) [![Python Version](https://img.shields.io/badge/Python-3.13%2B-blue.svg)](https://www.python.org/downloads/)
+The Thailand Discord's coconut-powered bot, now on the [cocostarter](https://docs.yanawa.io/cocostarter) framework. **v4.0.0** is a rewrite of [cocobot on GitLab](https://gitlab.com/thailand-discord/bots/cocobot/) (tag `v3.9.0`, `main` at `02cef53`). The slash commands, the visa reminder, the tate GIF, and the warning system are still here. Postgres, Redis, and SQLAlchemy are gone. State lives in one SQLite file.
 
-**@cocobot** is your friendly, feature-rich **Discord bot** designed for the [**Discord Thailand Server**](https://discord.gg/6JXCqVdmTZ), bringing a tropical wind to your server with useful utilities and fun interactions. Built with **Python** and the `discord.py` library, cocobot offers **a variety of commands** for practical tasks like weather checking, translation, and currency conversion, all wrapped in a coconut-themed package.
+Full documentation: **https://docs.yanawa.io/cocostarter**
 
-![GitHub Repository Banner](https://p.ipic.vip/srmtct.jpg)
+Works on Python 3.10 - 3.15.
 
-[TOC]
+## What it does
 
----
+| Command / trigger | What happens |
+| --- | --- |
+| /weather [location] [units] | Current weather embed with a °C/°F toggle button. Location defaults to the channel's city, else Bangkok. |
+| /time [location] | Local time in a city or country (default Bangkok). |
+| /exchangerate [from_currency] [to_currency] [amount] | Currency conversion (default 1 USD to THB). |
+| /pollution [city] | AQI with a colour and an uncalled-for coconut comment. |
+| /translate <text> [from_language] [to_language] | Gemini translation, shown as a stacked input/output embed. |
+| /transliterate <text> | Thai text into Latin script with tone marks (Gemini). |
+| /learn | A random Thai word with translation and pronunciation. |
+| /summarize [limit] | Slightly sarcastic summary of the last 1-50 messages (default 20). |
+| /warn <user> [reason] | Moderator warning. Third warning = kick. Optional warned role. |
+| /unwarn <user> [all] | Clears a member's warnings, or wipes all warnings with all: True. |
+| /hello | Greets you and counts greetings in SQLite. |
+| @cocobot (mention only) | The "🥥 Cocobot at your service!" info card. The card says v4.0.0. |
+| "visa" in #visa | One-time reminder to mention your nationality. |
+| "tate" in a message | Bottom G GIF, 3-minute cooldown per user. |
+| @Nal | Nal tribute image. |
+| Status | "Playing Waiting for a coconut to fall". |
 
-## 🌴 Features
-
-**cocobot** comes packed with useful commands. Parameters displayed in `<...>` are mandatory, whereas `[...]` are optional parameters that default to a specific value.
-
-- **🌤️ Weather**: Get current weather conditions for any location with °C/°F toggle
-  - `/weather [location] [units]` *(string | choice)* **Default:** channel's city or Bangkok, metric
-
-- **🕓 Time**: Check the local time in any city or country
-  - `/time [location]` *(string)* **Default:** Bangkok
-
-- **💱 Exchange Rates**: Convert between currencies with up-to-date rates
-  - `/exchangerate`
-    - `[from_currency]` *(string)* **Default:** `USD`
-    - `[to_currency]` *(string)* **Default:** `THB`
-    - `[amount]` *(number)* **Default:** `1`
-
-- **🌫️ Pollution**: Check air quality index (AQI) for any city
-  - `/pollution [city]` *(string)* **Default:** channel's city or Bangkok
-
-- **🔤 Transliteration**: Convert Thai text to Latin script using AI[^3]
-  - `/transliterate <text>` *(string)*
-
-- 💡 **Learn:** Shows one of the 250 core Thai words with English translation and transliteration
-  - `/learn`
-
-- **🌐 Translation**: Translate text between languages using AI with auto-detection[^3]
-  - `/translate`
-    - `<text>` *(string)* The text to be translated
-    - `[from_language]` *(string)* **Default:** auto (Thai/English detection)
-    - `[to_language]` *(string)* **Default:** auto (opposite of source)
-
-- **📝 Summarize**: Summarize recent messages in the current channel using AI
-  - `/summarize [limit]` *(number)* **Default:** `20`, **Max:** `50`
-
-- **⚠️ Warning System**: Three-strike moderator warnings (staff only: owner / admins / mods)
-  - `/warn <user> [reason]` *(user required; ephemeral if missing)*
-  - `/unwarn <user> [all]` *(user required; `all` default false; `all=true` deletes every warning row)*
-
-- **🚪 Leave announcements**: When a member leaves, is kicked, or is banned, Cocobot posts `👋 **{name} has left the server.**` plus a random coda in the channel of their last message. Members who never spoke are recorded only in `#logs` (professional line, no emoji).
-  - `/simulate-leave [user]` *(member)* Staff dry-run in the **current** channel (owner / admins / mods); nobody is removed; never posts to `#logs` or another channel
-
-## 🥥 Examples
-
-**cocobot** uses [slash commands](https://support-apps.discord.com/hc/en-us/articles/26501837786775-Slash-Commands-FAQ) only. Prefix text such as `!test` is ignored and gets no bot reply. Mention `@cocobot` by itself for a single info card. Examples:
-
-### Get the current weather in Bangkok
+## Installation (brace yourself, it's three commands)
 
 ```bash
-/weather location: Bangkok units: Civilized Units (°C)
+git clone https://gitlab.com/thailand-discord/bots/cocobot.git
+cd cocobot
+cp .env.example .env
 ```
 
-**Returns:** "🌤️ The weather in **Bangkok**, **Thailand** is currently clear with temperatures of `23.4°C` (feels like `25.2°C`). **Humidity** is at `69%`."
+Open `.env` and fill in the two values marked `[REQUIRED]`:
 
-### Convert `50` USD to THB
+
+
+- `DISCORD_TOKEN` - from the [Discord Developer Portal](https://discord.com/developers/applications) -> your app -> Bot -> Reset Token. Your old `DISCORD_BOT_TOKEN` still works, nostalgia included.
+- `DISCORD_GUILD_ID` - enable Developer Mode in Discord, right-click your server -> Copy Server ID. `DISCORD_SERVER_ID` is accepted too.
+
+Then, in the same portal under **Bot -> Privileged Gateway Intents**, switch on **Server Members Intent** and **Message Content Intent**. Skip this and Discord will refuse to let the bot in, which is rude but technically correct.
+
+Add the keys for the features you actually use: `WEATHERAPI_API_KEY`, `LOCALTIME_API_KEY`, `CURRENCYAPI_API_KEY`, `ACQIN_API_KEY`, `GOOGLE_API_KEY` (or `GEMINI_API_KEY`), `DEEPSEEK_API_KEY`, `GROQ_API_KEY`.
+
+### Option 1: Run it as a Linux service (systemd)
+
+For people who like their bots to survive a reboot without being asked nicely.
 
 ```bash
-/exchangerate from_currency: USD to_currency: THB amount: 50
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .          # or, if you're old school: pip install -r requirements.txt
+python3 main.py           # quick test run; the slash commands should appear on your server
 ```
 
-**Returns:** "💰`50` **USD** are currently `1685.96` **THB** (Updated: a day ago)"
+If that worked, let systemd babysit it. Save this as `/etc/systemd/system/cocobot.service` and adjust `User` and the paths:
 
-### Check the air quality in Chiang Mai
+```ini
+[Unit]
+Description=cocobot Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=botuser
+WorkingDirectory=/opt/cocobot
+EnvironmentFile=/opt/cocobot/.env
+ExecStart=/opt/cocobot/.venv/bin/python /opt/cocobot/main.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then:
 
 ```bash
-/pollution city: Chiang Mai
+sudo systemctl daemon-reload
+sudo systemctl enable --now cocobot
+sudo systemctl status cocobot
+journalctl -u cocobot -f     # logs, for when it inevitably isn't your fault
 ```
 
-**Returns:** "🟠 PM2.5 level in **Chiang Mai** is at `136` **AQI**. Not great, not terrible. Stay in, unless you fancy a diet of delusions. Wear a mask. (Last checked: 7 hours ago)"
+Upgrading from v3.x? Stop the old bot and copy your old `.env` over. If your old database was SQLite and you want to keep warnings and visa reminders, copy it to `data/cocobot.db`; the tables have the same names and columns. If you ran Postgres, export the `warning_entries` and `visa_reminders` tables first.
 
-### Translate text
+### Option 2: Run it via Docker
+
+For people who prefer their dependencies in a box. No Postgres container, no Redis container, just the bot. Fill in `.env`, then:
 
 ```bash
-/translate text: "Where is the bathroom?" from_language: English to_language: Thai
+docker compose up -d --build
+docker compose logs -f     # watch it wait for a coconut to fall
+docker compose down        # when you've had enough
 ```
 
-**Returns:**[^4] an embed titled "🌐 Translation", with the source and the translation in stacked fields:
+The container runs as a non-root user, `./data` (SQLite) and `./logs` are mounted so they survive restarts, and Docker's logs are rotated so your disk doesn't slowly fill up with coconut wisdom. Each run also writes `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`: plain text, with the process, the thread, and the source location. Files in `logs/` keep warnings and errors only. INFO stays on the console. `logs/bot.log` is still the rotating log.
 
-> **📥 Input · English**
-> Where is the bathroom?
->
-> **📤 Output · Thai**
-> ห้องน้ำอยู่ที่ไหน
+## Settings
 
-### Transliterate Thai text into the Latin alphabet
+| Variable | Required? | Purpose |
+| --- | --- | --- |
+| `DISCORD_TOKEN` (alias `DISCORD_BOT_TOKEN`) | **Required** | Bot token. |
+| `DISCORD_GUILD_ID` (alias `DISCORD_SERVER_ID`) | **Required** | Server where slash commands show up immediately. |
+| `WEATHERAPI_API_KEY` | Optional | /weather |
+| `LOCALTIME_API_KEY` | Optional | /time |
+| `CURRENCYAPI_API_KEY` | Optional | /exchangerate |
+| `ACQIN_API_KEY` | Optional | /pollution |
+| `GOOGLE_API_KEY` (alias `GEMINI_API_KEY`), `GOOGLE_MODEL` | Optional | /translate, /transliterate |
+| `SUMMARY_PROVIDER`, `DEEPSEEK_*`, `GROQ_*` | Optional | /summarize provider and keys |
+| `WARNED_ROLE_ID` | Optional | Role given to warned members |
+| `DATABASE_PATH`, `CACHE_ENABLED`, `CACHE_BYPASS_PRIVILEGED`, `LOG_LEVEL`, `API_TIMEOUT`, `LLM_PROVIDER` | Optional | Framework settings. `/weather`, `/time`, `/exchangerate`, and `/pollution` cache results for 10 minutes. |
 
-```bash
-/transliterate text: "ห้องน้ำอยู่ที่ไหน"
-```
+## Project layout
 
-**Returns:** "🇺🇸 hâwng-nám yùu-tìi-nǎi"[^4]
+| Path | What it is |
+| --- | --- |
+| `core/` | Framework engine: config, logging, bot class, SQLite, SQLite cache, REST client, LLM adapters. Usually leave it alone. |
+| `bot/cogs/` | One file per feature: weather, time, exchangerate, pollution, translate, transliterate, learn, summarize, warn, events, hello. A file whose name starts with `_` is not loaded. |
+| `bot/services/` | External APIs (WeatherAPI, ipgeolocation, currencyapi, WAQI) and the AI helper. |
+| `bot/db/` | `schema.sql` and SQLite queries for warnings and visa reminders. |
+| `bot/prompts/` | AI prompts for translate, transliterate and summarize. |
+| `bot/assets/data/` | Thai word list (`thai-words.json`). |
+| `bot/utils/` | Locations, permissions, text helpers, time formatting. |
+| `docs/` | Empty on purpose. Reserved for documentation. |
+| `make test` | Runs the tests. |
 
-### Warn a member who breaks the rules
+Every file starts with a short guide explaining what it does and what you must or can change.
 
-```bash
-/warn user: @Username reason: "Spamming in #general"
-```
+Docs: https://docs.yanawa.io/cocostarter
 
-**Returns (first warning):** An embed with the warning card, severity-colored (gold → orange → red). On the third warning, the member is automatically kicked. Staff only (owner / admins / mods).
+## v4.0.0 compared with GitLab
 
-### Dry-run a leave announcement
+Checked against [thailand-discord/bots/cocobot](https://gitlab.com/thailand-discord/bots/cocobot/) `main` at `02cef53` (tag `v3.9.0` is `6e4b01e`; `main` also has the later leave-toggle and translate-embed commits).
 
-```bash
-/simulate-leave user: @Username
-```
+### Still here
 
-**Returns:** `👋 **Username** has left the server.` plus a random Imperium-style coda, in the channel where you ran the command. Nobody is removed.
+- Slash commands: `/weather`, `/time`, `/exchangerate`, `/pollution`, `/translate`, `/transliterate`, `/learn`, `/summarize`, `/warn`, `/unwarn`, `/hello`.
+- Listeners from the old `bot.py`: the `#visa` reminder, the tate GIF, the @Nal image, and the bare `@cocobot` info card. The card reports **v4.0.0**.
+- API results for weather, time, exchange rates, and pollution are cached for 10 minutes. Server owners, admins, and moderators still skip that cache.
+- `/warn` and `/unwarn` stay staff-only. The third warning still kicks.
 
-### Remove a member's warnings
+### How cogs load
 
-```bash
-/unwarn user: @Username
-```
+Startup loads every `bot/cogs/*.py` file. A name that starts with `_` is ignored, including `__init__.py`. Rename a cog to `_name.py` to keep it on disk without loading it. The GitLab bot loaded a fixed `INITIAL_EXTENSIONS` list in `bot.py`. `/hello` comes from `bot/cogs/hello.py`.
 
-**Returns (ephemeral):** confirmation that that member's active warnings were archived. Pass `all: True` to wipe the entire warning table.
+### Not in this tree
 
----
+The GitLab bot still has these. v4.0.0 does not ship them:
 
-## 🚢 Production
+- `cogs/leave.py`: member leave lines, `/simulate-leave`, `LEAVE_PUBLIC_ANNOUNCEMENTS`, `LEAVE_LOG_CHANNEL_ID`.
+- `cogs/admin.py`: the empty admin cog.
+- Postgres, Redis, SQLAlchemy, and the `DATABASE_URL` / `REDIS_URL` / `CACHE_TTL` settings. The database is `DATABASE_PATH` (default `data/cocobot.db`).
+- Per-command `TRANSLATE_*` and `TRANSLITERATE_*` provider variables from v3.7.0. Translate and transliterate use `GOOGLE_API_KEY` (`GEMINI_API_KEY` still works). Summarize still uses `SUMMARY_PROVIDER`.
 
-Merge or push to **`main`** on GitLab. Pipeline:
+### Added in v4.0.0
 
-1. **test** — Python 3.13, `TESTING=1 pytest tests/`
-2. **deploy** (main only) — SSH to `/opt/discord/cocobot`, `git reset --hard origin/main` (keeps `.env`), then run `REMOTE_SCRIPT_PATH` (typically `/opt/discord/cocobot/deploy.sh`)
+- `core/` and `bot/` from the cocostarter layout. One SQLite file via `aiosqlite`. REST calls go through `httpx`.
+- Environment aliases: `DISCORD_TOKEN` or `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` or `DISCORD_SERVER_ID`, `GOOGLE_API_KEY` or `GEMINI_API_KEY`.
+- `pip install .` and the `cocobot` command. Python 3.10 through 3.15.
+- Docker runs the bot only. `./data` and `./logs` are mounted. There is no Postgres container and no Redis container.
+- Each run creates `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`. That file is plain text and records the start time, process, interpreter, and source location. `logs/` stores warnings and errors only. `logs/bot.log` still rotates.
+- An optional custom LLM through `LLM_PROVIDER`, `CUSTOM_LLM_BASE_URL`, `CUSTOM_LLM_API_KEY`, and `CUSTOM_LLM_MODEL`.
 
-`deploy.sh` → `scripts/deploy-as-docker.sh`: `git pull --ff-only origin main`, rebuild Compose (bot `python:3.13-slim` as `appuser`, Postgres 15, Redis 7, healthchecks). Privileged Discord intents: **Message Content** and **Server Members**. Run **one** bot process for the production token.
+## License
 
----
-
-## ⚙️ Configuration
-
-**cocobot** is highly configurable through the `config/config.py` file and environment variables. Key configuration options include:
-
-### Required Environment Variables
-- `DISCORD_BOT_TOKEN`: Discord bot token from Developer Portal
-- `DISCORD_BOT_ID`: Bot application ID
-- `DISCORD_SERVER_ID`: Default server ID
-- At least one LLM provider API key:
-  - `GEMINI_API_KEY`: Google Gemini API key (translate, transliterate)
-  - `DEEPSEEK_API_KEY`: DeepSeek API key
-  - `GROQ_API_KEY`: Groq API key
-
-### LLM Provider Configuration
-
-**Summarization** (`/summarize` command):
-- `SUMMARY_PROVIDER`: LLM provider (`groq`, `gemini`, `deepseek`)
-- `SUMMARY_MODEL`: Model name (e.g., `deepseek-v4-flash`, `models/gemini-2.5-flash`, `groq/compound`)
-
-### Optional Configuration
-- **Database**: `DATABASE_URL`, `DB_POOL_SIZE`, `DB_ECHO`, `INIT_DB_ON_STARTUP`
-- **Cache**: `CACHE_ENABLED`, `REDIS_URL`, `CACHE_TTL`
-- **Logging**: `LOG_LEVEL`, `LOG_FILE`, `LOG_MAX_BYTES`, `LOG_BACKUP_COUNT`
-- **Security**: `MAX_CONTENT_LENGTH`, `ALLOWED_MENTIONS`, `ENABLE_CORS`
-- **Environment**: `ENVIRONMENT` (development/production), `DEBUG`
-- **Moderation**: `WARNED_ROLE_ID` (optional). Role applied on `/warn`. `/warn`, `/unwarn`, and `/simulate-leave` are staff-only.
-- **Leave announcements**: `LEAVE_PUBLIC_ANNOUNCEMENTS` (`True`/`False`, default `False`) toggles the fun line in the member's last text channel. `#logs` is unchanged (`LEAVE_LOG_CHANNEL_ID`, optional; default `1513856672966246410`). Silent members are logged only.
-
-### API Response Caching
-
-As of `v3.4.0`, all external API responses (`/weather`, `/time`, `/exchangerate`, `/pollution`) are cached in the local database for **1 hour** (3600 seconds) to reduce latency and API usage. Cache TTL is configurable via the `CACHE_TTL` environment variable.
-
-The `CACHE_BYPASS_PRIVILEGED` constant in `config/config.py` controls whether privileged users skip the cache:
-
-```python
-# config/config.py
-
-# When True, guild owners, administrators, and users with Manage Server permission
-# always receive a fresh API response, bypassing the 1-hour cache.
-CACHE_BYPASS_PRIVILEGED: bool = True
-```
-
-Set it to `False` to apply the cache equally to all users.
-
----
-
-## 🧪 Testing
-
-**cocobot** includes unit tests in the `tests/` directory. To run tests:
-
-```bash
-pytest tests/
-```
-
-We recommend adding tests for any new features or bug fixes.
-
----
-
-## 🧑‍💻 Authors and Contributors
-
-* **Kolja Nolte** (https://www.kolja-nolte.com)
-* Ally Piechowski (https://piechowski.io)
-
----
-
-## 🤝 Contribute to cocobot
-
-We welcome contributions via Git! Please follow these standard steps:
-
-1. [Fork the repository](https://gitlab.com/thailand-discord/bots/cocobot/-/forks/new)
-2. Create a new branch for your feature/fix
-3. Commit your changes with a meaningful commit message
-4. Submit a pull request
-
-**Please ensure your code follows the existing style and includes appropriate documentation.**
-
----
-
-##  📜 License
-
-**cocobot** is licensed under the MIT License. See the [LICENSE](https://opensource.org/licenses/MIT) file for details.
-
----
-
-## 🙏 Acknowledgements
-
-**cocobot** was created by Kolja Nolte and is maintained by the Thailand Discord community. Special thanks to:
-
-- The `discord.py` team for their excellent library
-- All API and AI providers for their services
-- [August Engelhardt](https://en.wikipedia.org/wiki/August_Engelhardt) for inspiration
-
----
-
-[^3]: Uses Google Gemini and can produce inaccuracies.
-[^4]: Translation and transliteration use Gemini. An API key is required.
+MIT License - Copyright (c) 2024-2027 Kolja Nolte

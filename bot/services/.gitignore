@@ -1,0 +1,12 @@
+# Folder placeholder
+#
+# WHAT THIS FILE DOES:
+#   Keeps this folder in Git even when it contains no other files.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Nothing.
+#   - CAN:  Delete the example files in this folder; this .gitignore keeps the folder itself.
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   (none)
+# This folder stays in Git even if all example files are deleted.

@@ -1,65 +1,42 @@
+# docker-compose.yml - runs the bot in Docker
+#
+# WHAT THIS FILE DOES:
+#   Builds and runs the cocobot service, loads .env, mounts ./data and ./logs
+#   so the database and logs survive restarts, and rotates Docker's container logs.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Create .env first (cp .env.example .env) and fill in the [REQUIRED] values.
+#   - CAN:  Start: `docker compose up -d --build` (or `make docker-up`)
+#   - CAN:  Logs:  `docker compose logs -f` (or `make docker-logs`)
+#   - CAN:  Stop:  `docker compose down` (or `make docker-down`)
+#   - CAN:  If the container can't write to ./data or ./logs, fix the folder permissions on the host.
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   Service: cocobot (container_name: cocobot)
+
 services:
+  # The bot itself
   cocobot:
+    # Build the image from the Dockerfile in this folder
     build: .
+    # Give the container a fixed name
     container_name: cocobot
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      - ENVIRONMENT=production
-      - DATABASE_URL=postgresql://cocobot:${POSTGRES_PASSWORD:-password}@db:5432/cocobot
-      - REDIS_URL=redis://redis:6379/0
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+    # Load the credentials from the .env file
+    env_file: .env
+    # Run a tiny init process as PID 1 so SIGTERM reaches the bot and zombie processes are cleaned up
+    init: true
+    # Prevent the bot process from gaining extra privileges
+    security_opt:
+      - no-new-privileges:true
+    # Mount data/ and logs/ so the database and logs survive restarts
     volumes:
+      - ./data:/app/data
       - ./logs:/app/logs
-    networks:
-      - cocobot-network
-
-  db:
-    image: postgres:15-alpine
-    container_name: cocobot-db
+    # Rotate Docker's container logs so the server disk never fills up
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Restart the bot automatically unless it was stopped manually
     restart: unless-stopped
-    environment:
-      - POSTGRES_DB=cocobot
-      - POSTGRES_USER=cocobot
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-password}
-    volumes:
-      - cocobot-db-data:/var/lib/postgresql/data
-    ports:
-      - "127.0.0.1:5433:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cocobot -d cocobot"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - cocobot-network
-
-  redis:
-    image: redis:7-alpine
-    container_name: cocobot-redis
-    restart: unless-stopped
-    volumes:
-      - cocobot-redis-data:/data
-    ports:
-      - "127.0.0.1:6380:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    networks:
-      - cocobot-network
-    command: redis-server --appendonly yes
-
-volumes:
-  cocobot-db-data:
-  cocobot-redis-data:
-
-networks:
-  cocobot-network:
-    driver: bridge

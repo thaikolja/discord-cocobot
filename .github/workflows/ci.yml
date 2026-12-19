@@ -1,0 +1,44 @@
+# .github/workflows/ci.yml - GitHub Actions workflow
+#
+# WHAT THIS FILE DOES:
+#   Runs on every push and pull request: installs the project on several Python versions, compiles all Python files and runs the tests.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Nothing. GitHub runs it automatically once it is in the repository.
+#   - CAN:  Add more Python versions to the matrix, e.g. "3.14" or "3.15", once the GitHub runners provide them.
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   Job: test, matrix python-version: 3.10, 3.11, 3.12, 3.13
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Add "3.14" / "3.15" here once GitHub's runners provide them
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install the project
+        run: pip install -e .
+
+      - name: Compile all Python files
+        run: python -m compileall -q main.py core bot tests
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v

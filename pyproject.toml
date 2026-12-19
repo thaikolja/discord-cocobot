@@ -1,55 +1,100 @@
-[tool.black]
+# pyproject.toml - package metadata for `pip install .`
+#
+# WHAT THIS FILE DOES:
+#   Makes cocobot installable with `pip install .` or `pip install -e .` (setuptools).
+#   Installs the same dependencies as requirements.txt and adds the `cocobot` command.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Nothing.
+#   - CAN:  Install: `pip install .` or `pip install -e .`, then run `cocobot` or `python3 main.py`.
+#   - CAN:  Rename the project when you turn the template into your own bot (name, urls).
+#   - CAN:  Add dependencies under [project] dependencies and keep requirements.txt in sync.
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   [project] name, version, requires-python (>=3.10), dependencies
+#   [project.optional-dependencies] llm, dev
+#   [project.scripts] cocobot = "main:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cocobot"
+version = "4.0.0"
+description = "cocobot - Thailand Discord bot (v4.0.0, major rewrite on the cocostarter framework) with SQLite, REST APIs and LLMs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Kolja Nolte", email = "kolja.nolte@gmail.com"}]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+dependencies = [
+    "discord.py>=2.4.0",
+    "python-dotenv>=1.0.1",
+    "aiosqlite>=0.20.0",
+    "httpx>=0.27.0",
+    "google-genai>=1.0.0",
+    "openai>=1.50.0",
+]
+
+[project.urls]
+Documentation = "https://docs.yanawa.io/cocostarter"
+Repository = "https://gitlab.com/thailand-discord/bots/cocobot"
+
+[project.optional-dependencies]
+llm = ["google-genai>=1.0.0", "openai>=1.50.0"]
+dev = ["build>=1.0", "ruff>=0.8", "flake8>=7"]
+
+[project.scripts]
+cocobot = "main:main"
+
+[tool.ruff]
 line-length = 88
-target-version = ['py313']
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | build
-  | dist
-)/
-'''
+target-version = "py310"
+extend-exclude = ["build"]
 
-[tool.isort]
-profile = "black"
-multi_line_output = 3
-line_length = 88
-known_first_party = ["cogs", "config", "utils", "tests"]
+[tool.ruff.lint]
+# Same families flake8 runs. E203 fights the formatter.
+# E501 is the formatter's job: ruff format wraps code, and both tools
+# ignore the leftover long comments so their reports stay the same.
+# Flake8 also ignores W503 in .flake8; Ruff does not have that rule.
+select = ["E", "W", "F"]
+ignore = ["E203", "E501"]
 
-[tool.flake8]
-max-line-length = 88
-extend-ignore = ["E203", "W503", "E402", "C901"]
-per-file-ignores = [
-    "*/__init__.py:E501",
-    "*/bot.py:E501",
-    "*/cogs/*.py:E501",
-    "*/config/*.py:E501",
-    "*/utils/*.py:E501",
-    "*/tests/*.py:E501,E402",
-    "*/scripts/*.py:E501"
-]
-exclude = [
-    ".git",
-    ".idea",
-    "__pycache__",
-    "build",
-    "dist",
-    ".venv",
-    "venv",
-    ".pytest_cache",
-    ".mypy_cache"
+[tool.ruff.lint.per-file-ignores]
+# silence_discord() has to run before the other imports, or the warnings return.
+"tests/test_example.py" = ["E402"]
+"tests/test_cocobot_features.py" = ["E402"]
+"tests/conftest.py" = ["E402"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = [
+    "core",
+    "core.llm",
+    "bot",
+    "bot.assets",
+    "bot.assets.data",
+    "bot.cogs",
+    "bot.db",
+    "bot.prompts",
+    "bot.services",
+    "bot.utils",
 ]
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = "-v --tb=short"
-asyncio_mode = "auto"
+[tool.setuptools.package-data]
+bot = ["db/*.sql", "prompts/*.txt", "assets/data/*.json"]

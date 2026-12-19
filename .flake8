@@ -1,20 +1,9 @@
 [flake8]
+# Keep this in step with [tool.ruff] in pyproject.toml and .editorconfig.
 max-line-length = 88
-extend-ignore = E203, W503, E402, C901
-# Allow long lines in all Python files (mostly for copyright headers)
-# The critical style issues (tabs, imports, f-strings) have been fixed
-per-file-ignores = 
-    *.py: E501
-
-# Exclude directories
-exclude = 
-    .git,
-    __pycache__,
-    venv,
-    .venv,
-    build,
-    dist,
-    *.egg-info,
-    .pytest_cache,
-    .mypy_cache
-max-complexity = 10
+extend-ignore = E203, E501, W503
+exclude = build, .venv, __pycache__, .git
+per-file-ignores =
+    tests/test_example.py: E402
+    tests/test_cocobot_features.py: E402
+    tests/conftest.py: E402
