@@ -186,11 +186,11 @@ def main() -> None:
         raise
     # Catch anything else that goes wrong at startup
     except (
-        discord.DiscordException,
-        TypeError,
-        AttributeError,
-        LookupError,
-        KeyError,
+            discord.DiscordException,
+            TypeError,
+            AttributeError,
+            LookupError,
+            KeyError,
     ) as error:
         # Write the full traceback to the log file
         logger.exception("The bot could not be started")

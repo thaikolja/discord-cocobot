@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Build docs/how-to by reading the cocobot source tree.
+"""Build the cocobot how-to and a static site you can upload with Wrangler.
 
 Stdlib only. CI runs this as the last stage. Run it locally with:
 
     python3 scripts/build_howto.py
+
+The upload folder is docs. Publish it yourself with:
+
+    npx wrangler pages deploy docs --project-name cocobot
 """
 
 from __future__ import annotations
 
 import ast
+import html
 import re
 import shutil
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "how-to"
+SITE = ROOT / "docs"
 SKIP_DIRS = {
     ".git",
     ".idea",
@@ -381,8 +388,368 @@ def command_page(command: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
+def escape(text: str) -> str:
+    """Escape text that will be placed in HTML."""
+    return html.escape(text, quote=True)
+
+
+def rewrite_href(href: str) -> str:
+    """Point markdown links at the generated HTML pages."""
+    if href.startswith(("http://", "https://", "mailto:", "#")):
+        return href
+    path, sep, anchor = href.partition("#")
+    if path.endswith(".md"):
+        path = path[:-3] + ".html"
+    if sep:
+        return path + "#" + anchor
+    return path
+
+
+def inline(text: str) -> str:
+    """Render inline code, links, and bold."""
+    parts: list[str] = []
+    index = 0
+    while index < len(text):
+        if text.startswith("`", index):
+            end = text.find("`", index + 1)
+            if end != -1:
+                parts.append(f"<code>{escape(text[index + 1 : end])}</code>")
+                index = end + 1
+                continue
+        if text.startswith("**", index):
+            end = text.find("**", index + 2)
+            if end != -1:
+                parts.append(f"<strong>{inline(text[index + 2 : end])}</strong>")
+                index = end + 2
+                continue
+        if text.startswith("[", index):
+            match = re.match(r"\[([^\]]+)\]\(([^)]+)\)", text[index:])
+            if match:
+                label = inline(match.group(1))
+                href = escape(rewrite_href(match.group(2)))
+                parts.append(f'<a href="{href}">{label}</a>')
+                index += match.end()
+                continue
+        parts.append(escape(text[index]))
+        index += 1
+    return "".join(parts)
+
+
+def table_cells(row: str) -> list[str]:
+    """Split one markdown table row into cells."""
+    return [cell.strip() for cell in row.strip().strip("|").split("|")]
+
+
+def is_table_rule(cells: list[str]) -> bool:
+    """True for a | --- | --- | separator row."""
+    if not cells:
+        return False
+    return all(re.fullmatch(r":?-{3,}:?", cell.replace(" ", "")) for cell in cells)
+
+
+def render_table(rows: list[str]) -> str:
+    """Render a markdown table."""
+    header: list[str] | None = None
+    body: list[list[str]] = []
+    for row in rows:
+        cells = table_cells(row)
+        if is_table_rule(cells):
+            continue
+        if header is None:
+            header = cells
+        else:
+            body.append(cells)
+    if header is None:
+        return ""
+    head = "".join(f"<th>{inline(cell)}</th>" for cell in header)
+    rendered = []
+    for cells in body:
+        rendered.append("".join(f"<td>{inline(cell)}</td>" for cell in cells))
+    body_html = ""
+    if rendered:
+        body_html = (
+            "<tbody>" + "".join(f"<tr>{row}</tr>" for row in rendered) + "</tbody>"
+        )
+    return f"<table><thead><tr>{head}</tr></thead>{body_html}</table>"
+
+
+def render_markdown(text: str) -> tuple[str, str]:
+    """Turn one how-to page into a title and an HTML fragment."""
+    lines = text.splitlines()
+    title = "cocobot"
+    blocks: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if not line.strip():
+            index += 1
+            continue
+        if line.startswith("```"):
+            code: list[str] = []
+            index += 1
+            while index < len(lines) and not lines[index].startswith("```"):
+                code.append(lines[index])
+                index += 1
+            index += 1
+            blocks.append(f"<pre><code>{escape(chr(10).join(code))}</code></pre>")
+            continue
+        if line.startswith("#"):
+            level = min(len(line) - len(line.lstrip("#")), 6)
+            content = line[level:].strip()
+            if level == 1:
+                title = content
+            blocks.append(f"<h{level}>{inline(content)}</h{level}>")
+            index += 1
+            continue
+        if line.startswith("|"):
+            rows = []
+            while index < len(lines) and lines[index].startswith("|"):
+                rows.append(lines[index])
+                index += 1
+            blocks.append(render_table(rows))
+            continue
+        if line.startswith("- "):
+            items = []
+            while index < len(lines) and lines[index].startswith("- "):
+                items.append(f"<li>{inline(lines[index][2:])}</li>")
+                index += 1
+            blocks.append("<ul>" + "".join(items) + "</ul>")
+            continue
+        if re.match(r"\d+\. ", line):
+            items = []
+            while index < len(lines) and re.match(r"\d+\. ", lines[index]):
+                item = re.sub(r"^\d+\. ", "", lines[index])
+                items.append(f"<li>{inline(item)}</li>")
+                index += 1
+            blocks.append("<ol>" + "".join(items) + "</ol>")
+            continue
+        paragraph = [line.strip()]
+        index += 1
+        while (
+            index < len(lines)
+            and lines[index].strip()
+            and not lines[index].startswith(("#", "|", "-", "```"))
+            and not re.match(r"\d+\. ", lines[index])
+        ):
+            paragraph.append(lines[index].strip())
+            index += 1
+        blocks.append(f"<p>{inline(' '.join(paragraph))}</p>")
+    return title, "\n".join(blocks)
+
+
+SITE_CSS = """
+:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --paper: #fffcf7;
+  --ink: #1c1915;
+  --muted: #5e584e;
+  --line: #e2dbd0;
+  --accent: #1f7a45;
+  --code: #efeae2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #161410;
+    --paper: #211e19;
+    --ink: #f3efe6;
+    --muted: #b7b0a4;
+    --line: #3a342c;
+    --accent: #7dcea0;
+    --code: #2a261f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 17px/1.55 "Iowan Old Style", Palatino, Georgia, serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+a { color: var(--accent); }
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: 0.4rem; }
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.brand { font-weight: 700; text-decoration: none; letter-spacing: 0.01em; }
+.tag { color: var(--muted); font-size: 0.9rem; }
+.layout { display: flex; align-items: flex-start; }
+nav {
+  width: 16rem;
+  flex: none;
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow: auto;
+  padding: 1rem 1rem 2rem;
+  border-right: 1px solid var(--line);
+}
+nav a {
+  display: block;
+  text-decoration: none;
+  padding: 0.15rem 0;
+}
+nav a[aria-current="page"] { font-weight: 700; }
+.nav-label {
+  margin: 1rem 0 0.25rem;
+  color: var(--muted);
+  font: 0.75rem/1.2 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+main {
+  flex: 1;
+  min-width: 0;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+}
+h1, h2, h3 { line-height: 1.2; }
+pre, code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.92em;
+}
+code { background: var(--code); padding: 0.1em 0.3em; border-radius: 0.2em; }
+pre { background: var(--code); padding: 1rem; overflow: auto; }
+pre code { padding: 0; background: transparent; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { border: 1px solid var(--line); padding: 0.4rem 0.55rem; text-align: left; vertical-align: top; }
+th { background: var(--code); }
+@media (max-width: 800px) {
+  .layout { display: block; }
+  nav { width: auto; position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+"""
+
+
+def nav_html(
+    nav: list[tuple[str, list[tuple[str, str]]]],
+    current: str,
+    prefix: str,
+) -> str:
+    """Render the sidebar. current is a path relative to docs."""
+    parts = []
+    home = ' aria-current="page"' if current == "index.html" else ""
+    parts.append(f'<a href="{escape(prefix + "index.html")}"{home}>Overview</a>')
+    for label, items in nav:
+        parts.append(f'<p class="nav-label">{escape(label)}</p>')
+        for title, href in items:
+            mark = ' aria-current="page"' if href == current else ""
+            parts.append(f'<a href="{escape(prefix + href)}"{mark}>{escape(title)}</a>')
+    return "\n".join(parts)
+
+
+def html_page(title: str, body: str, sidebar: str, prefix: str) -> str:
+    """Wrap one page in the site chrome."""
+    heading = "cocobot" if title == "cocobot" else f"{title} · cocobot"
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(heading)}</title>
+<link rel="stylesheet" href="{escape(prefix)}assets/site.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="{escape(prefix)}index.html">cocobot</a>
+  <span class="tag">Thailand Discord</span>
+</header>
+<div class="layout">
+<nav>{sidebar}</nav>
+<main id="content">
+{body}
+</main>
+</div>
+</body>
+</html>
+"""
+
+
+def favicon_ico() -> bytes:
+    """A 16x16 green icon so browsers do not request a missing favicon.ico."""
+    size = 16
+    # ICO stores pixels bottom-up, BGRA.
+    pixels = bytes((0x45, 0x7A, 0x1F, 0xFF)) * (size * size)
+    mask_row = ((size + 31) // 32) * 4
+    mask = bytes(mask_row * size)
+    dib = struct.pack(
+        "<IIIHHIIIIII",
+        40,
+        size,
+        size * 2,
+        1,
+        32,
+        0,
+        len(pixels) + len(mask),
+        0,
+        0,
+        0,
+        0,
+    )
+    image = dib + pixels + mask
+    entry = struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(image), 22)
+    return struct.pack("<HHH", 0, 1, 1) + entry + image
+
+
+def publish_site(nav: list[tuple[str, list[tuple[str, str]]]]) -> None:
+    """Write the static site into docs/, leaving docs/how-to in place."""
+    SITE.mkdir(parents=True, exist_ok=True)
+    # HTML output shares docs/ with the markdown. Do not delete how-to.
+    for name in ("assets", "commands", "running", "server", "project", "site"):
+        path = SITE / name
+        if path.is_dir():
+            shutil.rmtree(path)
+    for name in ("index.html", "favicon.ico"):
+        path = SITE / name
+        if path.is_file():
+            path.unlink()
+    (SITE / "assets").mkdir(parents=True)
+    (SITE / "assets" / "site.css").write_text(SITE_CSS.strip() + "\n", encoding="utf-8")
+    (SITE / "favicon.ico").write_bytes(favicon_ico())
+    for source in sorted(OUT.rglob("*.md")):
+        relative = source.relative_to(OUT)
+        target = relative.with_suffix(".html")
+        prefix = "../" * (len(target.parts) - 1)
+        title, body = render_markdown(source.read_text(encoding="utf-8"))
+        sidebar = nav_html(nav, target.as_posix(), prefix)
+        page = html_page(title, body, sidebar, prefix)
+        destination = SITE / target
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(page, encoding="utf-8")
+    check_site_links()
+
+
+def check_site_links() -> None:
+    """Fail the build when a page links to a file that was not written."""
+    missing = []
+    for page in SITE.rglob("*.html"):
+        for href in re.findall(r'href="([^"]+)"', page.read_text(encoding="utf-8")):
+            if href.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            path = href.split("#", 1)[0]
+            if not path:
+                continue
+            if not (page.parent / path).resolve().is_file():
+                missing.append(f"{page.relative_to(SITE)} -> {href}")
+    if missing:
+        raise SystemExit("Broken site links:\n" + "\n".join(missing))
+
+
 def build() -> None:
-    """Replace docs/how-to with a fresh scan of the tree."""
+    """Replace docs/how-to and the static pages in docs/ with a fresh scan."""
     if OUT.exists():
         shutil.rmtree(OUT)
     commands = slash_commands()
@@ -649,13 +1016,62 @@ works). `/summarize` uses `SUMMARY_PROVIDER` (deepseek, gemini, or groq).
 3. **deploy** runs on `main` only, after lint and test pass. It SSHs to
    `$SSH_HOST` as `$SSH_USER` with `$SSH_PRIVATE_KEY` and runs
    `$REMOTE_SCRIPT_PATH`.
-4. **docs** is last. It runs this script and publishes `docs/how-to`.
+4. **docs** is last. It runs this script, writes `docs/how-to`, and builds
+   the static site in `docs/`.
 
 If lint, test, or the main-branch deploy fails, the docs stage does not run.
+
+Upload the site yourself:
+
+```bash
+npx wrangler pages deploy docs --project-name cocobot
+```
 """,
+    )
+    publish_site(
+        [
+            (
+                "Running",
+                [
+                    ("Install", "running/install.html"),
+                    ("Settings", "running/settings.html"),
+                    ("Start on your machine", "running/start.html"),
+                    ("Docker", "running/docker.html"),
+                    ("Logs", "running/logs.html"),
+                ],
+            ),
+            (
+                "Commands",
+                [
+                    (f"/{item['name']}", f"commands/{item['name']}.html")
+                    for item in commands
+                ],
+            ),
+            (
+                "On the server",
+                [
+                    ("Mention @cocobot", "server/mention.html"),
+                    ("Visa reminder", "server/visa.html"),
+                    ("The word tate", "server/tate.html"),
+                    ("A mention of Nal", "server/nal.html"),
+                    ("Online status", "server/status.html"),
+                ],
+            ),
+            (
+                "Inside the project",
+                [
+                    ("Cogs", "project/cogs.html"),
+                    ("Database", "project/database.html"),
+                    ("Prompts", "project/prompts.html"),
+                    ("Services", "project/services.html"),
+                    ("Pipeline", "project/pipeline.html"),
+                ],
+            ),
+        ]
     )
 
 
 if __name__ == "__main__":
     build()
     print(f"Wrote {OUT.relative_to(ROOT)}")
+    print(f"Wrote {SITE.relative_to(ROOT)}")

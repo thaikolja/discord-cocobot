@@ -6,7 +6,7 @@
 #   3. Deploy: on main, after both succeed, SSH to the production host and
 #      run the existing deploy script. Same variables as before:
 #      SSH_PRIVATE_KEY, SSH_HOST, SSH_USER, REMOTE_SCRIPT_PATH.
-#   4. Docs: last stage. Rebuilds docs/how-to from the source tree.
+#   4. Docs: last stage. Rebuilds docs/how-to and the static site in docs/.
 #
 # WHAT YOU MUST / CAN DO HERE:
 #   - MUST: Set those four variables in GitLab CI/CD settings (masked).
@@ -85,5 +85,5 @@ docs:
   artifacts:
     name: cocobot-how-to
     paths:
-      - docs/how-to
+      - docs
     expire_in: 2 weeks
