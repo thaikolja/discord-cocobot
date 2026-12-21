@@ -85,6 +85,7 @@ ENV_KEYS = [
     "LEAVE_LOG_CHANNEL_ID",
     "SUMMARY_PROVIDER",
     "CACHE_ENABLED",
+    "REDIS_URL",
 ]
 
 
@@ -251,6 +252,34 @@ class ConfigAliasTests(EnvIsolatedTest):
         self.assertEqual(cfg.warned_role_id, 0)
         # Default db
         self.assertTrue(str(cfg.database_path).endswith("data/cocobot.db"))
+        # No Redis unless REDIS_URL is set
+        self.assertEqual(cfg.redis_url, "")
+
+    # REDIS_URL
+    def test_redis_url_is_read_and_hidden(self) -> None:
+        """
+        REDIS_URL is stored, and a password in it is not shown by repr.
+
+        @returns {None} Returns nothing.
+        """
+        # Import
+        from core.config import Config
+
+        # URL with a password
+        os.environ.update(
+            DISCORD_TOKEN="t",
+            DISCORD_GUILD_ID="1",
+            REDIS_URL="redis://:secret@redis:6379/0",
+            CACHE_ENABLED="enabled",
+        )
+        # Load
+        cfg = Config.from_env()
+        # Stored
+        self.assertEqual(cfg.redis_url, "redis://:secret@redis:6379/0")
+        # The old wording still means on
+        self.assertTrue(cfg.cache_enabled)
+        # Password stays out of logs
+        self.assertNotIn("secret", repr(cfg))
 
 
 # Helper to build a connected database in a temp dir
@@ -355,6 +384,105 @@ class CacheTests(DBTestCase):
         await cache.set("k", "v", 60)
         # Miss
         self.assertIsNone(await cache.get("k"))
+
+    # Redis
+    async def test_redis_backend(self) -> None:
+        """
+        A Redis client stores, expires, and clears only cocobot keys.
+
+        @returns {None} Returns nothing.
+        """
+        # Import
+        import time
+
+        from core.cache import TTLCache
+
+        # In-memory stand-in. No Redis server required.
+        class FakeRedis:
+            """
+            Enough of redis.asyncio for the cache methods.
+            """
+
+            # Empty store
+            def __init__(self) -> None:
+                # key -> (value, expires_at)
+                self.data: dict[str, tuple[str, float]] = {}
+
+            # GET
+            async def get(self, key: str) -> str | None:
+                # Lookup
+                item = self.data.get(key)
+                # Miss
+                if item is None:
+                    # Nothing
+                    return None
+                # Unpack
+                value, expires_at = item
+                # Expired
+                if expires_at <= time.time():
+                    # Drop
+                    del self.data[key]
+                    # Miss
+                    return None
+                # Hit
+                return value
+
+            # SET with expiry
+            async def set(self, key: str, value: str, ex: int | None = None) -> None:
+                # Store
+                self.data[key] = (value, time.time() + float(ex or 0))
+
+            # DEL
+            async def delete(self, key: str) -> None:
+                # Drop
+                self.data.pop(key, None)
+
+            # SCAN
+            async def scan_iter(self, match: str = "*", count: int = 100):
+                # Prefix before the star
+                prefix = match[:-1] if match.endswith("*") else match
+                # Copy the keys so deletes during iteration are safe
+                for key in list(self.data):
+                    # Match
+                    if key.startswith(prefix):
+                        # Yield
+                        yield key
+
+            # PING
+            async def ping(self) -> bool:
+                # Up
+                return True
+
+            # Close
+            async def aclose(self) -> None:
+                # Nothing to close
+                return None
+
+        # Client
+        fake = FakeRedis()
+        # Cache
+        cache = TTLCache(self.db, redis_client=fake)
+        # Store
+        await cache.set("weather:bangkok", "hot", 60)
+        # Prefixed
+        self.assertEqual(await cache.get("weather:bangkok"), "hot")
+        self.assertIn("cocobot:weather:bangkok", fake.data)
+        # Already expired
+        await cache.set("weather:old", "cold", -1)
+        # Miss
+        self.assertIsNone(await cache.get("weather:old"))
+        # Leave a foreign key alone
+        fake.data["other"] = ("keep", time.time() + 60)
+        # Clear
+        await cache.clear()
+        # Ours is gone
+        self.assertIsNone(await cache.get("weather:bangkok"))
+        # Theirs stays
+        self.assertEqual(fake.data["other"][0], "keep")
+        # Startup ping
+        await cache.purge_expired()
+        # Close
+        await cache.close()
 
 
 # Database feature tests
@@ -1608,6 +1736,9 @@ class ListenerTests(DBTestCase):
         self.assertEqual(embed.title, "🥥 Cocobot at your service!")
         # Version
         self.assertIn("v4.0.0", embed.description)
+        # No width spacer. It draws as a blank line above the footer.
+        self.assertNotIn("\u3164", embed.description or "")
+        self.assertFalse((embed.description or "").endswith("\n"))
         # Same message again
         await cog.on_message(m)
         # Only once

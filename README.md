@@ -1,19 +1,27 @@
-# cocobot
+# 🥥 cocobot
 
-The Thailand Discord's coconut-powered bot, now on the [cocostarter](https://docs.yanawa.io/cocostarter) framework. **v4.0.0** is a rewrite of [cocobot on GitLab](https://gitlab.com/thailand-discord/bots/cocobot/) (tag `v3.9.0`, `main` at `02cef53`). The slash commands, the visa reminder, the tate GIF, and the warning system are still here. Postgres, Redis, and SQLAlchemy are gone. State lives in one SQLite file.
+![GitLab Release](https://img.shields.io/gitlab/v/release/thailand-discord%2Fbots%2Fcocobot?style=round&label=version&color=%23d87630&link=https%3A%2F%2Fgitlab.com%2Fthailand-discord%2Fbots%2Fcocobot/-/releases) [![pipeline status](https://gitlab.com/thailand-discord/bots/cocobot/badges/main/pipeline.svg)](https://gitlab.com/thailand-discord/bots/cocobot/-/commits/main) ![GitLab License](https://img.shields.io/gitlab/license/thailand-discord%2Fbots%2Fcocobot?style=round) [![Python Version](https://img.shields.io/badge/Python-3.15%2B-blue.svg)](https://www.python.org/downloads/)
 
-Full documentation: **https://docs.yanawa.io/cocostarter**
+The **[Thailand Discord's coconut-powered bot](https://gitlab.com/thailand-discord/bots/cocobot/)**, on the [cocostarter](https://docs.kolja-nolte.com/cocostarter/) framework. **v4.0.0** replaces [v3.9.0](https://gitlab.com/thailand-discord/bots/cocobot/-/tags/v3.9.0). The slash commands, visa reminder, `tate` GIF, warning system, etc., and leave lines are still here. State lives in `data/cocobot.db`. Built for the **Thailand Discord** server.
 
-Works on Python 3.10 - 3.15.
+Full documentation: **https://docs.kolja-nolte.com/cocostarter**
 
-## What it does
+**Works on Python 3.10 through 3.15.** The Docker image is Python 3.12. GitLab CI tests on Python 3.15.
 
-| Command / trigger | What happens |
+> [!CAUTION]
+>
+> **To reiterate:** This Discord bot is based on [cocostarter](https://docs.kolja-nolte.com/cocostarter/), an opinionated Python framework for building Discord bots "my way". This repository is built on cocostarter, but everything else is tailored to the Thailand Discord server. Cloning this repository won't work out of the box; you'll need to adjust it to *your* server.
+
+## What It Does
+
+**Note:** Arguments in square brackets are optional.
+
+| Command | What happens |
 | --- | --- |
 | /weather [location] [units] | Current weather embed with a °C/°F toggle button. Location defaults to the channel's city, else Bangkok. |
 | /time [location] | Local time in a city or country (default Bangkok). |
 | /exchangerate [from_currency] [to_currency] [amount] | Currency conversion (default 1 USD to THB). |
-| /pollution [city] | AQI with a colour and an uncalled-for coconut comment. |
+| /pollution [city] | AQI with a color and an uncalled-for coconut comment. |
 | /translate <text> [from_language] [to_language] | Gemini translation, shown as a stacked input/output embed. |
 | /transliterate <text> | Thai text into Latin script with tone marks (Gemini). |
 | /learn | A random Thai word with translation and pronunciation. |
@@ -29,6 +37,8 @@ Works on Python 3.10 - 3.15.
 | @Nal | Nal tribute image. |
 | Status | "Playing Waiting for a coconut to fall". |
 
+Embed replies use Discord's full panel width. Weather, translate, warnings, the info card, the *tate* GIF, and the *@Nal* tribute image do this. A command that already has a thumbnail keeps it.
+
 ## Installation (brace yourself, it's three commands)
 
 ```bash
@@ -38,8 +48,6 @@ cp .env.example .env
 ```
 
 Open `.env` and fill in the two values marked `[REQUIRED]`:
-
-
 
 - `DISCORD_TOKEN` - from the [Discord Developer Portal](https://discord.com/developers/applications) -> your app -> Bot -> Reset Token. Your old `DISCORD_BOT_TOKEN` still works, nostalgia included.
 - `DISCORD_GUILD_ID` - enable Developer Mode in Discord, right-click your server -> Copy Server ID. `DISCORD_SERVER_ID` is accepted too.
@@ -91,9 +99,9 @@ journalctl -u cocobot -f     # logs, for when it inevitably isn't your fault
 
 Upgrading from v3.x? Stop the old bot and copy your old `.env` over. If your old database was SQLite and you want to keep warnings and visa reminders, copy it to `data/cocobot.db`; the tables have the same names and columns. If you ran Postgres, export the `warning_entries` and `visa_reminders` tables first, set `DATABASE_PATH`, and remove the PostgreSQL `DATABASE_URL`. Startup refuses that URL while `DATABASE_PATH` is empty, so a deploy cannot replace the warning history with a blank SQLite file.
 
-### Option 2: Run it via Docker
+### Option 2: Run it via Docker (recommended)
 
-For people who prefer their dependencies in a box. No Postgres container, no Redis container, just the bot. Fill in `.env`, then:
+For people who prefer their dependencies in a box. No Postgres container. Redis runs beside the bot at `redis://redis:6379/0` (`redis://127.0.0.1:6380/0` from the host). Fill in `.env`, then:
 
 ```bash
 docker compose up -d --build
@@ -101,7 +109,7 @@ docker compose logs -f     # watch it wait for a coconut to fall
 docker compose down        # when you've had enough
 ```
 
-The container runs as a non-root user, `./data` (SQLite) and `./logs` are mounted so they survive restarts, and Docker's logs are rotated so your disk doesn't slowly fill up with coconut wisdom. Each run also writes `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`: plain text, with the process, the thread, and the source location. Files in `logs/` keep warnings and errors only. INFO stays on the console. `logs/bot.log` is still the rotating log.
+The container runs as a non-root user; `./data` (SQLite) and `./logs` are mounted so they survive restarts, and Docker's logs are rotated so your disk doesn't slowly fill up with coconut wisdom. Each run also writes `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`: plain text, with the process, the thread, and the source location. Files in `logs/` keep warnings and errors only. INFO stays on the console. `logs/bot.log` is still the rotating log.
 
 ## Settings
 
@@ -113,63 +121,70 @@ The container runs as a non-root user, `./data` (SQLite) and `./logs` are mounte
 | `LOCALTIME_API_KEY` | Optional | /time |
 | `CURRENCYAPI_API_KEY` | Optional | /exchangerate |
 | `ACQIN_API_KEY` | Optional | /pollution |
-| `GOOGLE_API_KEY` (alias `GEMINI_API_KEY`), `GOOGLE_MODEL` | Optional | /translate, /transliterate |
-| `SUMMARY_PROVIDER`, `DEEPSEEK_*`, `GROQ_*` | Optional | /summarize provider and keys |
-| `WARNED_ROLE_ID` | Optional | Role given to warned members |
-| `DATABASE_PATH`, `CACHE_ENABLED`, `CACHE_BYPASS_PRIVILEGED`, `LOG_LEVEL`, `API_TIMEOUT`, `LLM_PROVIDER` | Optional | Framework settings. `/weather`, `/time`, `/exchangerate`, and `/pollution` cache results for 10 minutes. |
+| `GOOGLE_API_KEY` (alias `GEMINI_API_KEY`), `GOOGLE_MODEL` (alias `GEMINI_MODEL`) | Optional | /translate and /transliterate. Default model `gemini-3.1-flash`. |
+| `SUMMARY_PROVIDER`, `DEEPSEEK_*`, `GROQ_*` | Optional | /summarize. Default provider `deepseek`. The model is `DEEPSEEK_MODEL`, `GROQ_MODEL`, or `GOOGLE_MODEL`, depending on the provider. |
+| `WARNED_ROLE_ID` | Optional | Role given to warned members. Empty or `0` disables it. |
+| `DATABASE_PATH` | Optional | SQLite file. Default `data/cocobot.db`. This wins over `DATABASE_URL`. A `sqlite:///` URL is used when the path is empty. A `postgres://` or `postgresql://` URL is refused in that case, and the error does not print the URL. |
+| `LEAVE_PUBLIC_ANNOUNCEMENTS` | Optional | Fun leave line in the member's last text channel. Only the word `true` enables it. Default `false`. |
+| `LEAVE_LOG_CHANNEL_ID` | Optional | Channel for the professional leave line. Default `1513856672966246410`. |
+| `CACHE_ENABLED`, `REDIS_URL`, `CACHE_BYPASS_PRIVILEGED`, `LOG_LEVEL`, `API_TIMEOUT`, `LLM_PROVIDER` | Optional | Cache, logging, request timeout, and the optional custom LLM. Empty `REDIS_URL` keeps the SQLite cache. Docker sets `redis://redis:6379/0`. `/weather`, `/time`, `/exchangerate`, and `/pollution` cache results for 10 minutes. |
 
-## Project layout
+## Project Layout
 
 | Path | What it is |
 | --- | --- |
-| `core/` | Framework engine: config, logging, bot class, SQLite, SQLite cache, REST client, LLM adapters. Usually leave it alone. |
+| `core/` | Framework engine: config, logging, bot class, SQLite, Redis or SQLite cache, REST client, LLM adapters. Usually leave it alone. |
 | `bot/cogs/` | One file per feature: weather, time, exchangerate, pollution, translate, transliterate, learn, summarize, warn, events, leave, hello. A file whose name starts with `_` is not loaded. |
 | `data/` | Runtime SQLite database, `data/cocobot.db`. The folder is in Git. The database file is not. |
 | `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md` | Agent guide, contribution rules, and the Conventional Commit release history. |
 | `bot/services/` | External APIs (WeatherAPI, ipgeolocation, currencyapi, WAQI) and the AI helper. |
 | `bot/db/` | `schema.sql` and SQLite queries for warnings and visa reminders. |
 | `bot/prompts/` | AI prompts for translate, transliterate and summarize. |
-| `bot/assets/data/` | Thai word list (`thai-words.json`). |
+| `bot/assets/data/` | Thai word list (`thai-words.json`) and leave lines (`messages.json`). |
 | `bot/utils/` | Locations, permissions, text helpers, time formatting. |
-| `docs/` | Empty on purpose. Reserved for documentation. |
-| `make test` | Runs the tests. |
+| `docs/` | CI writes `docs/how-to` and the static site here. The folder is gitignored. |
+| `make test` | Runs the tests with unittest. `pytest tests -q` is the suite used in CI. |
 
 Every file starts with a short guide explaining what it does and what you must or can change.
 
 Docs: https://docs.yanawa.io/cocostarter
 
-## v4.0.0 compared with GitLab
+## What Changed in v4.0.0
 
-Checked against [thailand-discord/bots/cocobot](https://gitlab.com/thailand-discord/bots/cocobot/) `main` at `02cef53` (tag `v3.9.0` is `6e4b01e`; `main` also has the later leave-toggle and translate-embed commits).
+`v4.0.0` is this tree. It replaces`v3.9.0`.
 
 ### Still here
 
 - Slash commands: `/weather`, `/time`, `/exchangerate`, `/pollution`, `/translate`, `/transliterate`, `/learn`, `/summarize`, `/warn`, `/unwarn`, `/hello`, `/simulate-leave`.
-- Listeners from the old `bot.py`: the `#visa` reminder, the tate GIF, the @Nal image, the bare `@cocobot` info card, and member leave lines. The card reports **v4.0.0**. Fun leave lines stay off unless `LEAVE_PUBLIC_ANNOUNCEMENTS=true`. The professional line goes to `LEAVE_LOG_CHANNEL_ID`.
+- Listeners: the `#visa` reminder, the tate GIF, the @Nal image, the bare `@cocobot` info card, and member leave lines. The card reports **v4.0.0**.
+- Fun leave lines stay off unless `LEAVE_PUBLIC_ANNOUNCEMENTS` is the word `true`. The professional line goes to `LEAVE_LOG_CHANNEL_ID` (default `1513856672966246410`).
 - API results for weather, time, exchange rates, and pollution are cached for 10 minutes. Server owners, admins, and moderators still skip that cache.
-- `/warn` and `/unwarn` stay staff-only. The third warning still kicks.
+- `/warn` and `/unwarn` stay staff-only. The third warning still kicks. `/simulate-leave` is staff-only, guild-only, and removes nobody.
 
-### How cogs load
+### How it runs
 
-Startup loads every `bot/cogs/*.py` file. A name that starts with `_` is ignored, including `__init__.py`. Rename a cog to `_name.py` to keep it on disk without loading it. The GitLab bot loaded a fixed `INITIAL_EXTENSIONS` list in `bot.py`. `/hello` comes from `bot/cogs/hello.py`.
-
-### Not in this tree
-
-The GitLab bot still has these. v4.0.0 does not ship them:
-
-- `cogs/admin.py`: the empty admin cog.
-- Postgres, Redis, SQLAlchemy, and the `DATABASE_URL` / `REDIS_URL` / `CACHE_TTL` settings. The database is `DATABASE_PATH` (default `data/cocobot.db`).
-- Per-command `TRANSLATE_*` and `TRANSLITERATE_*` provider variables from v3.7.0. Translate and transliterate use `GOOGLE_API_KEY` (`GEMINI_API_KEY` still works). Summarize still uses `SUMMARY_PROVIDER`.
-
-### Added in v4.0.0
-
-- `core/` and `bot/` from the cocostarter layout. One SQLite file via `aiosqlite`. REST calls go through `httpx`.
-- Environment aliases: `DISCORD_TOKEN` or `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` or `DISCORD_SERVER_ID`, `GOOGLE_API_KEY` or `GEMINI_API_KEY`.
-- `pip install .` and the `cocobot` command. Python 3.10 through 3.15.
-- Docker runs the bot only. `./data` and `./logs` are mounted. There is no Postgres container and no Redis container.
-- Each run creates `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`. That file is plain text and records the start time, process, interpreter, and source location. `logs/` stores warnings and errors only. `logs/bot.log` still rotates.
+- Startup loads every `bot/cogs/*.py` file. A name that starts with `_` is ignored, including `__init__.py`. Rename a cog to `_name.py` to keep it on disk without loading it. `/hello` comes from `bot/cogs/hello.py`.
+- State is one SQLite file via `aiosqlite`. `DATABASE_PATH` wins. A `sqlite:///` `DATABASE_URL` is accepted when the path is empty. A `postgres://` or `postgresql://` `DATABASE_URL` stops startup in that case, and the error does not include the URL. The deploy script exits before `docker compose down` when `.env` is in that state.
+- REST calls go through `httpx`. Docker runs the bot and Redis. `./data` and `./logs` are mounted. The bot cache URL is `redis://redis:6379/0`.
+- Translate and transliterate use `GOOGLE_API_KEY` (`GEMINI_API_KEY` and `GEMINI_MODEL` still work). Summarize uses `SUMMARY_PROVIDER` (default `deepseek`).
+- Environment aliases: `DISCORD_TOKEN` or `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` or `DISCORD_SERVER_ID`.
+- `pip install .` adds the `cocobot` command. Python 3.10 through 3.15. The image is Python 3.12. CI uses Python 3.15.
+- Each run creates `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`. That file is plain text and records the process, the thread, and the source location. `logs/` stores warnings and errors only. `logs/bot.log` still rotates.
 - An optional custom LLM through `LLM_PROVIDER`, `CUSTOM_LLM_BASE_URL`, `CUSTOM_LLM_API_KEY`, and `CUSTOM_LLM_MODEL`.
+
+### Removed
+
+- The empty `cogs/admin.py` cog, and the fixed `INITIAL_EXTENSIONS` list in `bot.py`.
+- Postgres, SQLAlchemy, and `CACHE_TTL`. `REDIS_URL` is optional again: set it to use Redis; leave it empty to keep the SQLite cache.
+- Per-command `TRANSLATE_*` and `TRANSLITERATE_*` provider variables.
+
+## Authors and Contributors
+
+1. [Kolja Nolte](https://www.kolja-nolte.com/) ([@thaikolja](https://gitlab.com/thaikolja)) (kolja.nolte@gmail.com) – Project lead and maintainer
+
+2. [Ally Piechowski](https://piechowski.io) ([@grepsedawk](https://gitlab.com/grepsedawk)) – Contributor
 
 ## License
 
 MIT License - Copyright (c) 2024-2027 Kolja Nolte
+

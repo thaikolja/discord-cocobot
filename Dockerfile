@@ -32,7 +32,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Create a non-root user, create the data and log folders and give them to that user
-RUN useradd --create-home --shell /usr/sbin/nologin appuser     && mkdir -p /app/data /app/logs     && chown -R appuser:appuser /app
+RUN useradd --create-home --shell /usr/sbin/nologin appuser && mkdir -p /app/data /app/logs && chown -R appuser:appuser /app
 
 # Run the bot as the non-root user from now on
 USER appuser

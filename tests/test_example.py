@@ -92,7 +92,13 @@ from core.config import Config
 from core.database import Database
 
 # Grab the embed helpers
-from core.embeds import error_embed, info_embed, success_embed, warning_embed
+from core.embeds import (
+    FULL_WIDTH_LINE,
+    error_embed,
+    info_embed,
+    success_embed,
+    warning_embed,
+)
 
 # Grab the LLM factory
 from core.llm import get_llm
@@ -586,14 +592,15 @@ class EmbedTests(unittest.TestCase):
         embed = success_embed("Hello!", "Nice to see you.")
         # Check the title
         self.assertEqual(embed.title, "Hello!")
-        # Check the description
-        self.assertEqual(embed.description, "Nice to see you.")
+        # The real text stays, then a wide spacer so Discord opens the full panel
+        self.assertTrue(embed.description.startswith("Nice to see you.\n"))
+        self.assertIn(FULL_WIDTH_LINE, embed.description)
         # Check that a timestamp was set
         self.assertIsNotNone(embed.timestamp)
         # Check the default title of the error embed
         self.assertEqual(error_embed().title, "Something went wrong")
-        # Check that an empty description stays empty
-        self.assertIsNone(info_embed("Only title").description)
+        # A title-only panel still carries the spacer
+        self.assertEqual(info_embed("Only title").description, FULL_WIDTH_LINE)
 
 
 # Define tests for the database

@@ -28,7 +28,7 @@ AVAILABLE VARIABLES / EXPORTS:
   config.groq_api_key / config.groq_model
   config.summary_provider / config.summary_model
   config.warned_role_id, config.leave_public_announcements, config.leave_log_channel_id
-  config.cache_enabled, config.cache_bypass_privileged
+  config.cache_enabled, config.cache_bypass_privileged, config.redis_url
   config.get(name, default) - any extra .env value
 
 BACKWARD-COMPATIBLE ALIASES (from cocobot v3.x):
@@ -102,6 +102,7 @@ SECRET_FIELDS = (
     "localtime_api_key",
     "currencyapi_api_key",
     "acqin_api_key",
+    "redis_url",
 )
 
 
@@ -203,7 +204,7 @@ def _get_alias(name: str, alias: str, default: str = "") -> str:
 # Define a helper that reads a yes/no variable
 def _get_bool(name: str, default: bool) -> bool:
     """
-    Reads an environment variable as a boolean (true/1/yes/on are True, case-insensitive).
+    Reads an environment variable as a boolean (true/1/yes/on/enabled are True, case-insensitive).
 
     @param {str} name - Name of the environment variable.
     @param {bool} default - Value used when the variable is missing or empty.
@@ -215,8 +216,8 @@ def _get_bool(name: str, default: bool) -> bool:
     if not raw:
         # Return the default
         return default
-    # Treat the usual truthy spellings as True
-    return raw in {"true", "1", "yes", "on"}
+    # Treat the usual truthy spellings as True. "enabled" is the old .env wording.
+    return raw in {"true", "1", "yes", "on", "enabled"}
 
 
 # Define a helper that turns an old DATABASE_URL into a file path
@@ -319,10 +320,12 @@ class Config:
     leave_public_announcements: bool = False
     # Store the channel for professional leave logs [OPTIONAL]
     leave_log_channel_id: int = DEFAULT_LEAVE_LOG_CHANNEL_ID
-    # Store whether the SQLite cache is enabled [OPTIONAL]
+    # Store whether the API cache is enabled [OPTIONAL]
     cache_enabled: bool = True
     # Store whether owners/admins/moderators bypass the cache [OPTIONAL]
     cache_bypass_privileged: bool = True
+    # Store the Redis URL. Empty keeps the SQLite cache [OPTIONAL]
+    redis_url: str = ""
 
     # Define a helper that reads any other .env value
     @staticmethod
@@ -450,4 +453,6 @@ class Config:
             cache_enabled=_get_bool("CACHE_ENABLED", True),
             # Set whether privileged users bypass the cache
             cache_bypass_privileged=_get_bool("CACHE_BYPASS_PRIVILEGED", True),
+            # Empty keeps SQLite. Docker Compose sets redis://redis:6379/0.
+            redis_url=_get_str("REDIS_URL"),
         )

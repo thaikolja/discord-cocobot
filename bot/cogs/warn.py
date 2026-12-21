@@ -69,6 +69,9 @@ from bot.db.warnings import (
 # Grab permission and text helpers
 from bot.utils.permissions import escape_markdown, is_moderator_or_above, sanitize_text
 
+# Stretch short panels to Discord's full embed width
+from core.embeds import use_full_width
+
 # Get a logger
 logger = logging.getLogger(__name__)
 
@@ -428,8 +431,8 @@ class WarnCog(commands.Cog):
             # Set it
             embed.set_thumbnail(url=member.display_avatar.url)
 
-        # Ready
-        return embed
+        # Short summary text would otherwise shrink the panel
+        return use_full_width(embed)
 
     # Define DM notification
     @staticmethod

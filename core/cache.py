@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-core.cache - SQLite TTL cache for API responses (replaces the Redis/DB cache of older bots)
+core.cache - TTL cache for API responses
 
 WHAT THIS FILE DOES:
-  Stores text values (usually JSON) under a key with an expiry time in the SQLite
-  table cache_entries. Entries that are older than their TTL are treated as missing.
-  No Redis server is needed.
+  Stores text values (usually JSON) under a key with an expiry time.
+  When REDIS_URL is set, the values live in Redis and Redis expires them.
+  When REDIS_URL is empty, they live in the SQLite table cache_entries.
 
 WHAT YOU MUST / CAN DO HERE:
   - MUST: Nothing. CocoBot creates bot.cache and the table comes from bot/db/schema.sql.
@@ -15,7 +15,7 @@ WHAT YOU MUST / CAN DO HERE:
   - CAN:  Set CACHE_ENABLED=false in .env to switch the cache off (get() then always returns None).
 
 AVAILABLE VARIABLES / EXPORTS:
-  TTLCache(db, enabled=True)   - the cache, attached as bot.cache
+  TTLCache(db, enabled=True, redis_url="")  - the cache, attached as bot.cache
   await cache.get(key)        - str | None
   await cache.set(key, value, ttl_seconds=600)
   await cache.delete(key)
@@ -59,6 +59,12 @@ import time
 # Grab the SQLite wrapper for the type hint
 from core.database import Database
 
+# Grab the async Redis client. Used only when REDIS_URL is set.
+from redis.asyncio import Redis
+
+# Grab the error type so a down Redis is a cache miss, not a crashed command
+from redis.exceptions import RedisError
+
 # Get a logger for this module
 logger = logging.getLogger("cocobot.cache")
 
@@ -66,23 +72,44 @@ logger = logging.getLogger("cocobot.cache")
 # Define the SQLite based TTL cache
 class TTLCache:
     """
-    A tiny key/value cache with expiry, stored in the SQLite table cache_entries.
+    A tiny key/value cache with expiry.
 
+    Redis is used when redis_url is set. Otherwise values live in the SQLite table cache_entries.
     Cache failures are logged and treated as a cache miss, so a broken cache never breaks a command.
     """
 
     # Define the constructor
-    def __init__(self, db: Database, enabled: bool = True) -> None:
+    def __init__(
+        self,
+        db: Database,
+        enabled: bool = True,
+        redis_url: str = "",
+        redis_client: Redis | None = None,
+    ) -> None:
         """
-        Remembers the database and whether caching is enabled.
+        Remembers the database, whether caching is enabled, and the optional Redis client.
 
-        @param {Database} db - The connected SQLite database (bot.db).
+        @param {Database} db - The connected SQLite database (bot.db). Used when redis_url is empty.
         @param {bool} enabled - If False, get() always returns None and set() does nothing.
+        @param {str} redis_url - Redis URL. Empty keeps the SQLite cache.
+        @param {Redis|None} redis_client - An already built client. Tests pass a fake here.
         """
         # Store the database
         self.db = db
         # Store whether the cache is switched on
         self.enabled = enabled
+        # Store the URL so logs can say Redis is configured without printing a password
+        self.redis_url = redis_url
+        # Use the injected client, or open one from the URL
+        if redis_client is not None:
+            # Test double or a client the caller already owns
+            self._redis = redis_client
+        elif redis_url:
+            # decode_responses so get() returns str, matching the SQLite cache
+            self._redis = Redis.from_url(redis_url, decode_responses=True)
+        else:
+            # No Redis. The SQLite methods below are the cache.
+            self._redis = None
 
     # Define reading a cached value
     async def get(self, key: str) -> str | None:
@@ -96,6 +123,10 @@ class TTLCache:
         if not self.enabled:
             # Return a miss
             return None
+        # Redis owns expiry itself
+        if self._redis is not None:
+            # Read the prefixed key
+            return await self._redis_get(key)
         # Try to read the row from SQLite
         try:
             # Look up the key
@@ -140,6 +171,12 @@ class TTLCache:
         if not self.enabled:
             # Nothing to do
             return
+        # Redis owns expiry itself
+        if self._redis is not None:
+            # Write the prefixed key
+            await self._redis_set(key, value, ttl_seconds)
+            # Done
+            return
         # Compute the moment when the entry expires
         expires_at = time.time() + ttl_seconds
         # Try to insert or replace the row
@@ -167,6 +204,12 @@ class TTLCache:
         @param {str} key - The cache key to remove.
         @returns {None} Returns nothing.
         """
+        # Redis path
+        if self._redis is not None:
+            # Remove the prefixed key
+            await self._redis_delete(key)
+            # Done
+            return
         # Try to delete the row
         try:
             # Delete the key
@@ -185,6 +228,12 @@ class TTLCache:
 
         @returns {None} Returns nothing.
         """
+        # Redis path. Only cocobot keys, so a shared database is not wiped.
+        if self._redis is not None:
+            # Delete every prefixed key
+            await self._redis_clear()
+            # Done
+            return
         # Try to empty the table
         try:
             # Delete all rows
@@ -197,10 +246,29 @@ class TTLCache:
     # Define removing expired rows
     async def purge_expired(self) -> None:
         """
-        Deletes all rows whose expiry time has passed (called once on startup).
+        Deletes SQLite rows whose expiry time has passed (called once on startup).
+
+        Redis expires its own keys. This method only checks that Redis answers.
 
         @returns {None} Returns nothing.
         """
+        # Redis does not need a table sweep
+        if self._redis is not None:
+            # Confirm the server is up. A failure is logged and commands still run.
+            try:
+                # PING
+                await self._redis.ping()
+                # Say which cache is active. The URL can contain a password, so do not print it.
+                logger.info("API cache is Redis")
+            # A down Redis must not stop startup
+            except (RedisError, OSError) as error:
+                # Log it
+                logger.warning(
+                    "Redis cache ping failed: %s. Commands still run; cached API calls miss until Redis answers.",
+                    error,
+                )
+            # Nothing to delete here
+            return
         # Try to delete expired rows
         try:
             # Delete rows that expired before now
@@ -214,3 +282,121 @@ class TTLCache:
                 "Cache cleanup failed: %s. Check the cache_entries table in bot/db/schema.sql.",
                 error,
             )
+
+    # Define the Redis key prefix
+    def _redis_key(self, key: str) -> str:
+        """
+        Prefixes a cache key so clear() cannot delete unrelated Redis keys.
+
+        @param {str} key - The cache key used by a cog.
+        @returns {str} The key stored in Redis.
+        """
+        # One namespace for this bot
+        return f"cocobot:{key}"
+
+    # Define a Redis read
+    async def _redis_get(self, key: str) -> str | None:
+        """
+        Reads one key from Redis.
+
+        @param {str} key - The cache key.
+        @returns {str|None} The stored text, or None on a miss or a Redis error.
+        """
+        # Try the server
+        try:
+            # GET
+            value = await self._redis.get(self._redis_key(key))
+        # A down Redis is a miss
+        except (RedisError, OSError) as error:
+            # Log it
+            logger.warning("Redis read failed for %r: %s.", key, error)
+            # Miss
+            return None
+        # Missing key
+        if value is None:
+            # Miss
+            return None
+        # decode_responses already returns str
+        return str(value)
+
+    # Define a Redis write
+    async def _redis_set(self, key: str, value: str, ttl_seconds: int) -> None:
+        """
+        Stores one key in Redis with a TTL. A non-positive TTL deletes the key.
+
+        @param {str} key - The cache key.
+        @param {str} value - The text to store.
+        @param {int} ttl_seconds - Lifetime in seconds.
+        @returns {None} Returns nothing.
+        """
+        # The name in Redis
+        name = self._redis_key(key)
+        # Try the server
+        try:
+            # An already-expired write must not linger
+            if ttl_seconds <= 0:
+                # Drop it
+                await self._redis.delete(name)
+                # Done
+                return
+            # SET with expiry. setex rejects a zero TTL.
+            await self._redis.set(name, value, ex=int(ttl_seconds))
+        # Caching is only an optimisation
+        except (RedisError, OSError) as error:
+            # Log it
+            logger.warning("Redis write failed for %r: %s.", key, error)
+
+    # Define a Redis delete
+    async def _redis_delete(self, key: str) -> None:
+        """
+        Removes one key from Redis.
+
+        @param {str} key - The cache key.
+        @returns {None} Returns nothing.
+        """
+        # Try the server
+        try:
+            # DEL
+            await self._redis.delete(self._redis_key(key))
+        # Log and continue
+        except (RedisError, OSError) as error:
+            # Log it
+            logger.warning("Redis delete failed for %r: %s.", key, error)
+
+    # Define a Redis clear of this bot's keys
+    async def _redis_clear(self) -> None:
+        """
+        Removes every cocobot:* key. Other keys in the same database stay.
+
+        @returns {None} Returns nothing.
+        """
+        # Try the server
+        try:
+            # SCAN so a large cache does not block Redis
+            async for name in self._redis.scan_iter(match="cocobot:*", count=100):
+                # Delete one key
+                await self._redis.delete(name)
+        # Log and continue
+        except (RedisError, OSError) as error:
+            # Log it
+            logger.warning("Redis clear failed: %s.", error)
+
+    # Define closing the Redis connection
+    async def close(self) -> None:
+        """
+        Closes the Redis client. SQLite is closed with the database.
+
+        @returns {None} Returns nothing.
+        """
+        # Nothing to close
+        if self._redis is None:
+            # Done
+            return
+        # Try to close
+        try:
+            # redis-py 5 uses aclose
+            await self._redis.aclose()
+        # Log and continue
+        except (RedisError, OSError, AttributeError) as error:
+            # Log it
+            logger.warning("Error while closing Redis: %s.", error)

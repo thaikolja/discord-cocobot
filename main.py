@@ -112,6 +112,7 @@ def main() -> None:
         )
 
     # Set up logging with the configured log level (also turns on secret redaction)
+    # noinspection unbound-local-variable
     setup_logger(config.log_level)
 
     # Try to build and start the bot

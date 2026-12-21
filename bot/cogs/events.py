@@ -70,6 +70,9 @@ from bot.db.visa import has_been_reminded_about_visa, mark_user_as_reminded_abou
 # Grab the version shown in the info card
 from core.config import COCOBOT_VERSION
 
+# Stretch short panels to Discord's full embed width
+from core.embeds import use_full_width
+
 # Logger instance
 logger = logging.getLogger("cocobot.cogs.events")
 
@@ -283,7 +286,7 @@ class EventsCog(commands.Cog):
             if self.bot.user.display_avatar:
                 # Set it
                 embed.set_thumbnail(url=self.bot.user.display_avatar.url)
-            # Set footer text
+            # No width spacer here. It renders as a blank row above the footer.
             embed.set_footer(text="© Coconut wisdom since 1875")
             # Send the embed
             await message.channel.send(embed=embed)
@@ -327,6 +330,8 @@ class EventsCog(commands.Cog):
             embed = discord.Embed()
             # Set the GIF
             embed.set_image(url=TATE_GIF_URL)
+            # A short image would otherwise shrink the panel
+            use_full_width(embed)
 
             # Send the embed
             await message.channel.send(embed=embed)
@@ -338,6 +343,8 @@ class EventsCog(commands.Cog):
             embed = discord.Embed()
             # Set the image
             embed.set_image(url=NAL_IMAGE_URL)
+            # A short image would otherwise shrink the panel
+            use_full_width(embed)
             # Send the embed
             await message.channel.send(embed=embed)
 

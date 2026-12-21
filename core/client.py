@@ -16,7 +16,7 @@ WHAT YOU MUST / CAN DO HERE:
 
 AVAILABLE VARIABLES / EXPORTS:
   CocoBot(config)          - the bot
-  bot.config, bot.db, bot.cache (SQLite TTL cache), bot.api, bot.llm (or None)
+  bot.config, bot.db, bot.cache (Redis when REDIS_URL is set, otherwise SQLite), bot.api, bot.llm (or None)
   await bot.load_cogs()    - loads bot/cogs/*.py (skips files starting with _)
   bot.setup_hook()         - DB connect, cog loading, guild command sync
   bot.on_ready()
@@ -69,7 +69,7 @@ from discord.ext import commands
 # Grab the REST API client
 from core.api import APIClient
 
-# Grab the SQLite TTL cache that replaces the Redis cache of older bots
+# Grab the TTL cache. Redis when REDIS_URL is set, otherwise SQLite.
 from core.cache import TTLCache
 
 # Grab the Config class
@@ -135,7 +135,7 @@ class CocoBot(commands.Bot):
         bot.config  - the settings
         bot.db      - the SQLite database
         bot.api     - the REST API client
-        bot.cache   - the SQLite TTL cache
+        bot.cache   - the TTL cache (Redis when config.redis_url is set)
         bot.llm     - the LLM (or None if none is configured)
     """
 
@@ -159,8 +159,10 @@ class CocoBot(commands.Bot):
         self.config = config
         # Create the database (it gets connected in setup_hook)
         self.db = Database(config.database_path)
-        # Create the SQLite TTL cache (replaces Redis); it is cleaned up in setup_hook
-        self.cache = TTLCache(self.db, enabled=config.cache_enabled)
+        # Redis when REDIS_URL is set. Otherwise the SQLite table cache_entries.
+        self.cache = TTLCache(
+            self.db, enabled=config.cache_enabled, redis_url=config.redis_url
+        )
         # Create the REST API client with the configured timeout
         self.api = APIClient(timeout=config.api_timeout)
         # Create the LLM, or get None if none is configured
@@ -426,6 +428,14 @@ class CocoBot(commands.Bot):
         except (OSError, RuntimeError) as error:
             # Log them and continue with the other cleanup steps
             logger.warning("Error while closing the API client: %s", error)
+        # Try to close Redis. SQLite has nothing to close here.
+        try:
+            # Close the cache client
+            await self.cache.close()
+        # Catch errors while closing Redis
+        except (OSError, RuntimeError) as error:
+            # Log them and continue
+            logger.warning("Error while closing the cache: %s", error)
         # Try to close the database
         try:
             # Close the database

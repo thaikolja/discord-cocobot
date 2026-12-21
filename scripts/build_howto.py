@@ -892,8 +892,9 @@ docker compose down
 ```
 
 `docker-compose.yml` builds the image from `Dockerfile`, loads `.env`, and
-mounts `./data` and `./logs`. There is no Postgres service and no Redis
-service. The container restarts unless you stop it.
+mounts `./data` and `./logs`. There is no Postgres service. Redis runs beside
+the bot at `redis://redis:6379/0` (from the host: `redis://127.0.0.1:6380/0`).
+The containers restart unless you stop them.
 """,
     )
     write(

@@ -74,6 +74,9 @@ from bot.utils.messages import ERROR_MESSAGE
 # Grab the privileged cache bypass rule
 from bot.utils.permissions import is_cache_privileged
 
+# Stretch short panels to Discord's full embed width
+from core.embeds import use_full_width
+
 # Get a logger
 logger = logging.getLogger(__name__)
 
@@ -344,6 +347,9 @@ class WeatherView(discord.ui.View):
             # Add current timestamp to the embed
             embed.timestamp = discord.utils.utcnow()
 
+            # Short copy would otherwise shrink the panel
+            use_full_width(embed)
+
             # Update the current units state
             self.current_units = target_units
 
@@ -593,6 +599,9 @@ class WeatherCog(commands.Cog):
 
             # Add current timestamp to the embed
             embed.timestamp = discord.utils.utcnow()
+
+            # Short copy would otherwise shrink the panel
+            use_full_width(embed)
 
             # Create the weather view with toggle button
             view = WeatherView(location, units_val, self)

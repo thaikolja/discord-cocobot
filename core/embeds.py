@@ -18,6 +18,8 @@ AVAILABLE VARIABLES / EXPORTS:
   warning_embed(title, description='')  - gold
   error_embed(title='Something went wrong', description='')  - red
   build_embed(title, description='', color=COLOR_INFO)
+  use_full_width(embed)                 - stretches any embed to full panel width
+  FULL_WIDTH_LINE                       - the spacer use_full_width appends
   COLOR_INFO, COLOR_SUCCESS, COLOR_WARNING, COLOR_ERROR
 
 EXAMPLE:
@@ -58,6 +60,35 @@ COLOR_WARNING = discord.Color.gold()
 # Red for errors
 COLOR_ERROR = discord.Color.red()
 
+# Hangul filler. Discord counts it as a wide character and draws it blank,
+# so a short panel still opens at the client's maximum embed width.
+# 28 of them wrap on the desktop client, which is what stretches the panel.
+FULL_WIDTH_LINE = "\u3164" * 28
+
+
+# Define the helper that stretches a panel to full width
+def use_full_width(embed: discord.Embed) -> discord.Embed:
+    """
+    Makes an embed render at Discord's full panel width, even when the text is short.
+
+    Appends a line of Hangul fillers. They take width and do not show as text.
+    If the embed has no thumbnail and no image, the bot avatar is not known here,
+    so the filler line is what keeps the panel from collapsing.
+
+    @param {discord.Embed} embed - The embed to widen.
+    @returns {discord.Embed} The same embed, widened.
+    """
+    # Read the current description
+    description = embed.description or ""
+    # Do not add the spacer twice
+    if FULL_WIDTH_LINE not in description:
+        # Keep the real text, then the spacer on its own line
+        embed.description = (
+            f"{description}\n{FULL_WIDTH_LINE}" if description else FULL_WIDTH_LINE
+        )
+    # Return the same object so callers can keep chaining
+    return embed
+
 
 # Define the central helper that all other embed functions use
 def build_embed(
@@ -66,18 +97,22 @@ def build_embed(
     """
     Builds an embed with a title, an optional description, a color and the current timestamp.
 
+    The embed is stretched to full width.
+
     @param {str} title - The bold title at the top of the embed.
     @param {str} description - Optional text below the title.
     @param {discord.Color} color - The color of the bar on the left side.
     @returns {discord.Embed} The finished embed.
     """
     # Create the embed with title, description, color and the current UTC time
-    return discord.Embed(
+    embed = discord.Embed(
         title=title,
         description=description or None,
         color=color,
         timestamp=discord.utils.utcnow(),
     )
+    # Short text would otherwise shrink the panel
+    return use_full_width(embed)
 
 
 # Define the helper for neutral information

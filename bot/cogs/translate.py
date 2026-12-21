@@ -63,6 +63,9 @@ from bot.utils.example_helpers import load_prompt
 # Grab the shared error prefix
 from bot.utils.messages import ERROR_MESSAGE
 
+# Stretch short panels to Discord's full embed width
+from core.embeds import use_full_width
+
 # Get a logger
 logger = logging.getLogger(__name__)
 
@@ -260,8 +263,8 @@ def _build_translation_embed(
         value=_format_embed_value(output),
         inline=False,
     )
-    # Return it
-    return embed
+    # Short field text would otherwise shrink the panel
+    return use_full_width(embed)
 
 
 # Define the translate cog

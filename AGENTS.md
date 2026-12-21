@@ -4,7 +4,7 @@
 
 cocobot is the Thailand Discord community bot. **v4.0.0** is the cocostarter rewrite. Slash commands only. There are no prefix commands.
 
-State is one SQLite file at `data/cocobot.db`. Postgres, Redis, and SQLAlchemy are not part of this tree.
+State is one SQLite file at `data/cocobot.db`. Postgres and SQLAlchemy are not part of this tree. API cache uses Redis when `REDIS_URL` is set, and SQLite otherwise. Docker Compose sets `redis://redis:6379/0`.
 
 Version strings live in `core/__init__.py` (`__version__`), `pyproject.toml`, and the @cocobot info card. A version bump updates those, `CHANGELOG.md`, `README.md`, and the version assertions in `tests/`.
 
@@ -72,7 +72,7 @@ ruff check .
 
 ## Deployment
 
-GitLab CI deploys `main` over SSH. The host script is `deploy.sh`, which runs `scripts/deploy-as-docker.sh`. That script resets the checkout to `origin/main`, keeps the untracked `.env`, and starts the single bot container.
+GitLab CI deploys `main` over SSH. The host script is `deploy.sh`, which runs `scripts/deploy-as-docker.sh`. That script resets the checkout to `origin/main`, keeps the untracked `.env`, and starts the bot and Redis containers.
 
 If `.env` still has a PostgreSQL `DATABASE_URL` and no `DATABASE_PATH`, the script exits before `docker compose down`. Export `warning_entries` and `visa_reminders` first.
 

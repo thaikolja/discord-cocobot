@@ -9,7 +9,7 @@
 #   - CAN:  Add packages your own bot needs, and keep pyproject.toml in sync.
 #
 # AVAILABLE VARIABLES / EXPORTS:
-#   discord.py, python-dotenv, aiosqlite, httpx (core)
+#   discord.py, python-dotenv, aiosqlite, httpx, redis (core)
 #   google-genai, openai (LLM providers)
 
 # Core packages (always needed)
@@ -17,6 +17,7 @@ discord.py>=2.4.0
 python-dotenv>=1.0.1
 aiosqlite>=0.20.0
 httpx>=0.27.0
+redis>=5.0.1
 
 # LLM packages (only used if LLM_PROVIDER is set, but installed by default so everything works out of the box)
 # For Google (LLM_PROVIDER=google):

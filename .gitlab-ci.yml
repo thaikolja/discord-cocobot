@@ -22,7 +22,7 @@ stages:
   - docs
 
 default:
-  image: python:3.12-slim
+  image: python:3.15-slim
   cache:
     key: pip-cache
     paths:
@@ -41,6 +41,7 @@ lint:
   stage: lint
   script:
     - pip install --upgrade pip
+    - pip install -r requirements.txt
     - pip install "ruff>=0.8"
     - ruff format --check .
     - ruff check .
@@ -50,6 +51,7 @@ test:
   stage: test
   script:
     - pip install --upgrade pip
+    - pip install -r requirements.txt
     - pip install pytest
     - pip install -e .
     - pytest tests -q
