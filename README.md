@@ -28,7 +28,6 @@ Full documentation: **https://docs.kolja-nolte.com/cocostarter**
 | /summarize [limit] | Slightly sarcastic summary of the last 1-50 messages (default 20). |
 | /warn <user> [reason] | Moderator warning. Third warning = kick. Optional warned role. |
 | /unwarn <user> [all] | Clears a member's warnings, or wipes all warnings with all: True. |
-| /hello | Greets you and counts greetings in SQLite. |
 | /simulate-leave [user] | Staff preview of a fun leave line. Nobody is removed. |
 | Member leaves | Professional line in the log channel. Fun line in their last text channel only when `LEAVE_PUBLIC_ANNOUNCEMENTS=true`. |
 | @cocobot (mention only) | The "🥥 Cocobot at your service!" info card. The card says v4.0.0. |
@@ -134,7 +133,7 @@ The container starts as root only long enough to give `./data` and `./logs` to `
 | Path | What it is |
 | --- | --- |
 | `core/` | Framework engine: config, logging, bot class, SQLite, Redis or SQLite cache, REST client, LLM adapters. Usually leave it alone. |
-| `bot/cogs/` | One file per feature: weather, time, exchangerate, pollution, translate, transliterate, learn, summarize, warn, events, leave, hello. A file whose name starts with `_` is not loaded. |
+| `bot/cogs/` | One file per feature: weather, time, exchangerate, pollution, translate, transliterate, learn, summarize, warn, events, leave. A file whose name starts with `_` is not loaded. |
 | `data/` | Runtime SQLite database, `data/cocobot.db`. The folder is in Git. The database file is not. |
 | `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md` | Agent guide, contribution rules, and the Conventional Commit release history. |
 | `bot/services/` | External APIs (WeatherAPI, ipgeolocation, currencyapi, WAQI) and the AI helper. |
@@ -155,7 +154,7 @@ Docs: https://docs.yanawa.io/cocostarter
 
 ### Still here
 
-- Slash commands: `/weather`, `/time`, `/exchangerate`, `/pollution`, `/translate`, `/transliterate`, `/learn`, `/summarize`, `/warn`, `/unwarn`, `/hello`, `/simulate-leave`.
+- Slash commands: `/weather`, `/time`, `/exchangerate`, `/pollution`, `/translate`, `/transliterate`, `/learn`, `/summarize`, `/warn`, `/unwarn`, `/simulate-leave`.
 - Listeners: the `#visa` reminder, the tate GIF, the @Nal image, the bare `@cocobot` info card, and member leave lines. The card reports **v4.0.0**.
 - Fun leave lines stay off unless `LEAVE_PUBLIC_ANNOUNCEMENTS` is the word `true`. The professional line goes to `LEAVE_LOG_CHANNEL_ID` (default `1513856672966246410`).
 - API results for weather, time, exchange rates, and pollution are cached for 10 minutes. Server owners, admins, and moderators still skip that cache.
@@ -163,7 +162,7 @@ Docs: https://docs.yanawa.io/cocostarter
 
 ### How it runs
 
-- Startup loads every `bot/cogs/*.py` file. A name that starts with `_` is ignored, including `__init__.py`. Rename a cog to `_name.py` to keep it on disk without loading it. `/hello` comes from `bot/cogs/hello.py`.
+- Startup loads every `bot/cogs/*.py` file. A name that starts with `_` is ignored, including `__init__.py`. Rename a cog to `_name.py` to keep it on disk without loading it.
 - State is one SQLite file via `aiosqlite`. `DATABASE_PATH` wins. A `sqlite:///` `DATABASE_URL` is accepted when the path is empty. A `postgres://` or `postgresql://` `DATABASE_URL` stops startup in that case, and the error does not include the URL. The deploy script exits before `docker compose down` when `.env` is in that state.
 - REST calls go through `httpx`. Docker runs the bot and Redis. `./data` and `./logs` are mounted. The bot cache URL is `redis://redis:6379/0`.
 - Translate and transliterate use `GOOGLE_API_KEY` (`GEMINI_API_KEY` and `GEMINI_MODEL` still work). Summarize uses `SUMMARY_PROVIDER` (default `deepseek`).

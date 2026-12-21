@@ -9,13 +9,13 @@
 --   - CAN:  Add columns to existing tables with care: CREATE TABLE IF NOT EXISTS does not change existing tables.
 --
 -- AVAILABLE VARIABLES / EXPORTS:
---   Table greetings        - /hello greeting counter (from the cocobot template)
+--   Table greetings        - greeting counter from the cocobot template
 --   Table cache_entries    - TTL cache for API responses (replaces Redis / SQLAlchemy cache of v3.9.0)
 --   Table visa_reminders   - users who already got the "mention your nationality" reminder in #visa
 --   Table warning_entries  - moderator warnings (/warn, /unwarn), three active warnings = kick
 --   Table rate_limits      - kept from v3.9.0 for compatibility (not used by any command)
 
--- Table for stored greetings (from the starter template, used by /hello)
+-- Table for stored greetings (from the starter template)
 CREATE TABLE IF NOT EXISTS greetings (
     -- Unique ID that counts up automatically
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

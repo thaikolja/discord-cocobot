@@ -23,8 +23,8 @@ AVAILABLE VARIABLES / EXPORTS:
 
 EXAMPLE:
   import logging
-  logger = logging.getLogger("cocobot.cogs.hello")
-  logger.info("Hello from my cog")
+  logger = logging.getLogger("cocobot.cogs.weather")
+  logger.info("Weather cog started")
 """
 
 # MIT License

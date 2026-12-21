@@ -1036,6 +1036,83 @@ class CommandLogicTests(DBTestCase):
         # Close
         await bot.api.close()
 
+    # /exchangerate names and decimals
+    async def test_exchangerate_names_and_decimals(self) -> None:
+        """
+        Major currency names resolve, and comma and dot are the same decimal mark.
+
+        @returns {None} Returns nothing.
+        """
+        # Import
+        from bot.cogs.exchangerate import ExchangerateCog
+
+        # Last request the cog sent
+        seen = {"url": ""}
+
+        # Handler
+        def handler(request):
+            """
+            Returns a rate of 10 for whatever target the cog asked for.
+
+            @param {httpx.Request} request - Request.
+            @returns {httpx.Response} Response.
+            """
+            # Remember the query so the test can see the resolved codes
+            seen["url"] = str(request.url)
+            # Target code the cog resolved
+            target = request.url.params["currencies"]
+            # Fixed rate
+            return httpx.Response(
+                200,
+                json={
+                    "meta": {"last_updated_at": "2026-12-19T00:00:00Z"},
+                    "data": {target: {"value": 10}},
+                },
+            )
+
+        # Bot
+        bot = make_bot(self.db, self.cache, handler)
+        # Cog
+        cog = ExchangerateCog(bot)
+        # Interaction
+        i = make_interaction(guild=False)
+        # Name plus a comma decimal
+        await cog.exchangerate_command.callback(cog, i, "dollar", "baht", "1,5")
+        # Text
+        text = i.response.send_message.call_args.args[0]
+        # 1.5 * 10
+        self.assertIn("`1.5` **USD** is currently `15.0` **THB**", text)
+        # The API sees codes, not the words
+        self.assertIn("base_currency=USD", seen["url"])
+        self.assertIn("currencies=THB", seen["url"])
+        # The same amount with a dot
+        i_dot = make_interaction(guild=False)
+        # Call
+        await cog.exchangerate_command.callback(cog, i_dot, "Euro", "Yen", "1.5")
+        # Same number, other major names
+        self.assertIn(
+            "`1.5` **EUR** is currently `15.0` **JPY**",
+            i_dot.response.send_message.call_args.args[0],
+        )
+        # Not a currency
+        i_bad = make_interaction(guild=False)
+        # Call
+        await cog.exchangerate_command.callback(cog, i_bad, "coconut", "THB", "1")
+        # Still the code error
+        self.assertIn(
+            "Invalid currency codes", i_bad.response.send_message.call_args.args[0]
+        )
+        # Both marks in one amount
+        i_amount = make_interaction(guild=False)
+        # Call
+        await cog.exchangerate_command.callback(cog, i_amount, "USD", "THB", "1.2.3")
+        # Rejected before the API
+        self.assertIn(
+            "Invalid amount", i_amount.response.send_message.call_args.args[0]
+        )
+        # Close
+        await bot.api.close()
+
     # /time
     async def test_time(self) -> None:
         """
@@ -1542,7 +1619,6 @@ class CommandLogicTests(DBTestCase):
         cmds = {c.name: c for c in bot.tree.get_commands()}
         # Expected
         expected = {
-            "hello": [],
             "weather": ["location", "units"],
             "time": ["location"],
             "exchangerate": ["from_currency", "to_currency", "amount"],
@@ -1819,7 +1895,6 @@ class StartupTests(DBTestCase):
         loaded = set(bot.cogs)
         # Expected
         expected = {
-            "HelloCog",
             "WeatherCog",
             "TimeCog",
             "ExchangerateCog",
@@ -1838,7 +1913,7 @@ class StartupTests(DBTestCase):
         stems = [name.rsplit(".", 1)[-1] for name in bot.extensions]
         self.assertTrue(stems)
         self.assertFalse(any(stem.startswith("_") for stem in stems))
-        self.assertIn("HelloCog", loaded)
+        self.assertIn("WeatherCog", loaded)
         # Intents
         self.assertTrue(bot.intents.message_content and bot.intents.members)
         # Slash only

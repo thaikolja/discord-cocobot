@@ -200,7 +200,7 @@ class CocoBot(commands.Bot):
             if path.name.startswith("_"):
                 # Jump to the next file
                 continue
-            # Build the module name, e.g. "bot.cogs.hello"
+            # Build the module name, e.g. "bot.cogs.weather"
             extension = f"bot.cogs.{path.stem}"
             # Try to load the cog
             try:

@@ -6,7 +6,7 @@ WHAT THIS FILE DOES:
   Shows how to wrap an external REST API in a small service class using core.api.APIClient.
 
 WHAT YOU MUST / CAN DO HERE:
-  - MUST: Nothing. This is an example; it is not used by /hello.
+  - MUST: Nothing. This is an example; no cog calls it.
   - CAN:  Copy this file to bot/services/<api_name>.py, change the URL and methods.
   - CAN:  Use it in a cog: `rate = await ExchangeRateService(self.bot.api).get_thb_rate()`.
 

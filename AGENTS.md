@@ -57,7 +57,6 @@ Never commit `.env`, `data/cocobot.db`, or log files.
 | `/summarize` | `SUMMARY_PROVIDER`, default `deepseek` |
 | `/learn` | `bot/cogs/learn.py` |
 | `/warn`, `/unwarn` | `bot/cogs/warn.py`. Staff only. Third warning kicks |
-| `/hello` | `bot/cogs/hello.py` |
 | `/simulate-leave` | `bot/cogs/leave.py`. Staff only. Removes nobody |
 | Member leaves | Professional line in `LEAVE_LOG_CHANNEL_ID`. Fun line only when `LEAVE_PUBLIC_ANNOUNCEMENTS=true` |
 | `#visa`, `tate`, `@Nal`, bare `@cocobot` | `bot/cogs/events.py` |

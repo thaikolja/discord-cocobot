@@ -6,7 +6,7 @@ WHAT THIS FILE DOES:
   Shows how to keep SQL out of your cogs: one async function per query, using core.database.Database.
 
 WHAT YOU MUST / CAN DO HERE:
-  - MUST: Nothing. Used by /hello.
+  - MUST: Nothing. Template queries for the greetings table.
   - CAN:  Add your own query functions here or in a new file in bot/db/.
   - CAN:  Always use ? placeholders for values (never f-strings) to avoid SQL injection.
 
