@@ -109,7 +109,7 @@ docker compose logs -f     # watch it wait for a coconut to fall
 docker compose down        # when you've had enough
 ```
 
-The container runs as a non-root user; `./data` (SQLite) and `./logs` are mounted so they survive restarts, and Docker's logs are rotated so your disk doesn't slowly fill up with coconut wisdom. Each run also writes `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`: plain text, with the process, the thread, and the source location. Files in `logs/` keep warnings and errors only. INFO stays on the console. `logs/bot.log` is still the rotating log.
+The container starts as root only long enough to give `./data` and `./logs` to `appuser`, then the bot runs as that user. Those folders are mounted so the database and logs survive restarts, and Docker's logs are rotated so your disk doesn't slowly fill up with coconut wisdom. Each run also writes `logs/YYYY-MM-DD_HH-MM-SS_<6 hex characters>.log`: plain text, with the process, the thread, and the source location. Files in `logs/` keep warnings and errors only. INFO stays on the console. `logs/bot.log` is still the rotating log.
 
 ## Settings
 

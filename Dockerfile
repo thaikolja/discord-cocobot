@@ -1,7 +1,8 @@
 # Dockerfile - builds the bot image
 #
 # WHAT THIS FILE DOES:
-#   Builds a small Python 3.12 image, installs requirements.txt and runs main.py as a non-root user (appuser).
+#   Builds a small Python 3.12 image, installs requirements.txt, and runs main.py as appuser.
+#   The entrypoint starts as root only long enough to make /app/data and /app/logs writable, then drops to appuser.
 #   Stops cleanly on SIGTERM and reports container health by checking that the bot process is alive.
 #
 # WHAT YOU MUST / CAN DO HERE:
@@ -31,11 +32,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy the rest of the project into the container
 COPY . .
 
-# Create a non-root user, create the data and log folders and give them to that user
-RUN useradd --create-home --shell /usr/sbin/nologin appuser && mkdir -p /app/data /app/logs && chown -R appuser:appuser /app
-
-# Run the bot as the non-root user from now on
-USER appuser
+# Create the non-root user. Do not switch to it yet: mounted ./data and ./logs
+# are often owned by root, and only root can hand them to appuser at start.
+RUN useradd --create-home --shell /usr/sbin/nologin appuser && mkdir -p /app/data /app/logs
 
 # Ask Docker to stop the bot with SIGTERM, which cocobot handles with a clean shutdown
 STOPSIGNAL SIGTERM
@@ -43,6 +42,9 @@ STOPSIGNAL SIGTERM
 # Check every 30 seconds that the bot process (python3 main.py) is still running
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python3", "-c", "import pathlib, sys; sys.exit(0 if any(b'main.py' in p.read_bytes() for p in pathlib.Path('/proc').glob('[0-9]*/cmdline')) else 1)"]
+
+# Fix /app/data and /app/logs, drop to appuser, then run the command
+ENTRYPOINT ["python3", "scripts/docker-entrypoint.py"]
 
 # Start the bot
 CMD ["python3", "main.py"]

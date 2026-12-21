@@ -11,7 +11,7 @@
 #   - CAN:  Start: `docker compose up -d --build` (or `make docker-up`)
 #   - CAN:  Logs:  `docker compose logs -f` (or `make docker-logs`)
 #   - CAN:  Stop:  `docker compose down` (or `make docker-down`)
-#   - CAN:  If the container can't write to ./data or ./logs, fix the folder permissions on the host.
+#   - CAN:  Leave ./data and ./logs owned by root. The entrypoint hands them to appuser.
 #
 # AVAILABLE VARIABLES / EXPORTS:
 #   Service: cocobot (container_name: cocobot)
