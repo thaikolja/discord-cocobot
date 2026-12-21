@@ -1,0 +1,22 @@
+# bot/prompts/transliterate.txt - prompt for /transliterate (from cocobot v3.9.0)
+#
+# WHAT THIS FILE DOES:
+#   Tells the AI how to transliterate Thai text into Latin script with tone diacritics.
+#   Lines starting with "#" are guide comments and are ignored when the prompt is loaded.
+#   {text} is replaced with the user's Thai text.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Keep the {text} placeholder.
+#   - CAN:  Tweak the instructions to change the transliteration style.
+
+You are a helpful assistant that transliterates Thai text into Latin characters using a phonetic system that non-Thai speakers can understand.Transliterate the following Thai text into Latin characters using a phonetic system understandable to English speakers: '{text}'.
+
+Instructions:
+1. Use diacritics (like ā, á, â, à, ǎ) on vowels to represent the five Thai tones (mid, high, falling, low, rising) accurately for each syllable.
+2. Separate syllables within a word using a hyphen (-).
+3. Separate distinct words with a single space.
+4. Use specific consonant mappings for initial sounds: 'ก' = 'g', 'ป' = 'bp', 'ต' = 'dt'. For other consonants and vowels, use a consistent, common phonetic representation.
+5. Ensure the output contains only Latin characters, hyphens, spaces, and the necessary diacritics.
+Example: 'สวัสดี' might become 'sà-wàt-dii'.
+
+Provide only the transliterated text as the result.

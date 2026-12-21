@@ -1,6 +1,11 @@
 #!/bin/bash
-# Deployment script for Cocobot Docker containers.
-# Stops current containers, fast-forwards git, rebuilds, and starts services.
+# Deployment script for the cocobot Docker container.
+# Resets the checkout to origin/main, keeps the untracked .env, and
+# rebuilds the single bot service. Postgres and Redis are not part of v4.
+#
+# Refuses to stop the running containers when .env still points only at
+# PostgreSQL. Export warning_entries and visa_reminders, set DATABASE_PATH,
+# and remove that DATABASE_URL first.
 
 set -e
 
@@ -19,6 +24,22 @@ if [ ! -f "$COCOBOT_DIR/.env" ]; then
     echo "❌ .env file not found"
     exit 1
 fi
+
+# Last assignment wins, same as a dotenv reader. Do not print the values.
+db_url=$(grep -E '^[[:space:]]*DATABASE_URL=' .env | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]' || true)
+db_path=$(grep -E '^[[:space:]]*DATABASE_PATH=' .env | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]' || true)
+
+case "$db_url" in
+    postgres://*|postgresql://*)
+        if [ -z "$db_path" ]; then
+            echo "❌ DATABASE_URL points at PostgreSQL and DATABASE_PATH is empty."
+            echo "   Export warning_entries and visa_reminders, set DATABASE_PATH, and remove the PostgreSQL DATABASE_URL."
+            echo "   The running containers were left in place."
+            exit 1
+        fi
+        echo "⚠️ DATABASE_URL still names PostgreSQL. DATABASE_PATH is set, so the bot will use SQLite."
+        ;;
+esac
 
 if docker compose version >/dev/null 2>&1; then
     COMPOSE="docker compose"
@@ -53,20 +74,6 @@ else
     echo "❌ Cocobot service failed to start"
     $COMPOSE logs cocobot
     exit 1
-fi
-
-if $COMPOSE ps --status running --services 2>/dev/null | grep -qx db \
-    || $COMPOSE ps | grep -Eq "cocobot-db.*(Up|running)"; then
-    echo "✅ Database service is running"
-else
-    echo "⚠️ Database service may not be running properly"
-fi
-
-if $COMPOSE ps --status running --services 2>/dev/null | grep -qx redis \
-    || $COMPOSE ps | grep -Eq "cocobot-redis.*(Up|running)"; then
-    echo "✅ Redis service is running"
-else
-    echo "⚠️ Redis service may not be running properly"
 fi
 
 echo "📋 Current container status:"
