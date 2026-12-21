@@ -15,7 +15,7 @@ Version strings live in `core/__init__.py` (`__version__`), `pyproject.toml`, an
 - Config: `core/config.py`, loaded from `.env` by `main.py`.
 - Persistence: `aiosqlite` and `bot/db/schema.sql`.
 - HTTP: `httpx` in `core/api.py`.
-- AI: Gemini, DeepSeek, Groq, or a custom OpenAI-compatible endpoint.
+- AI: Gemini for `/translate` and `/transliterate`. `/summarize` uses `SUMMARY_PROVIDER` (default `deepseek`): DeepSeek, Groq, Gemini, or a custom OpenAI-compatible endpoint.
 
 ## Project Structure
 
@@ -31,7 +31,9 @@ Version strings live in `core/__init__.py` (`__version__`), `pyproject.toml`, an
 | `bot/utils/` | Locations, permissions, text, time formatting |
 | `data/` | Runtime SQLite file. Git keeps the folder and ignores its contents |
 | `scripts/deploy-as-docker.sh` | Production deploy. `deploy.sh` calls it |
+| `scripts/docker-entrypoint.py` | Starts as root, gives `/app/data` and `/app/logs` to `appuser` without following symlinks, drops to `appuser`, then execs the bot |
 | `scripts/build_howto.py` | Rebuilds the static how-to site |
+| `logs/` | Runtime logs. Git keeps the folder and ignores the files |
 
 Do not recreate `cogs/`, `config/`, `utils/`, or `assets/` at the repository root. Those were the v3 layout.
 
@@ -51,11 +53,12 @@ Never commit `.env`, `data/cocobot.db`, or log files.
 | Command / trigger | Module |
 | --- | --- |
 | `/weather`, `/time`, `/exchangerate`, `/pollution` | matching cog, 10-minute cache |
-| `/translate`, `/transliterate`, `/summarize` | Gemini or `SUMMARY_PROVIDER` |
+| `/translate`, `/transliterate` | Gemini via `GOOGLE_API_KEY` (`GEMINI_API_KEY` still works) |
+| `/summarize` | `SUMMARY_PROVIDER`, default `deepseek` |
 | `/learn` | `bot/cogs/learn.py` |
-| `/warn`, `/unwarn` | `bot/cogs/warn.py`. Third warning kicks |
+| `/warn`, `/unwarn` | `bot/cogs/warn.py`. Staff only. Third warning kicks |
 | `/hello` | `bot/cogs/hello.py` |
-| `/simulate-leave` | `bot/cogs/leave.py` |
+| `/simulate-leave` | `bot/cogs/leave.py`. Staff only. Removes nobody |
 | Member leaves | Professional line in `LEAVE_LOG_CHANNEL_ID`. Fun line only when `LEAVE_PUBLIC_ANNOUNCEMENTS=true` |
 | `#visa`, `tate`, `@Nal`, bare `@cocobot` | `bot/cogs/events.py` |
 
@@ -70,9 +73,13 @@ ruff check .
 
 `make test` runs unittest discovery. New tests go in `tests/` and must not skip.
 
+GitLab CI uses `python:3.15-slim`. It runs `ruff format --check`, `ruff check`, then `pytest tests -q`. `flake8 .` is local.
+
 ## Deployment
 
 GitLab CI deploys `main` over SSH. The host script is `deploy.sh`, which runs `scripts/deploy-as-docker.sh`. That script resets the checkout to `origin/main`, keeps the untracked `.env`, and starts the bot and Redis containers.
+
+The image does not set `USER`. Compose mounts `./data` and `./logs`, sets `REDIS_URL=redis://redis:6379/0`, and waits until Redis answers PING. `scripts/docker-entrypoint.py` starts as root, gives those two mounts to `appuser` without following symlinks, drops to `appuser`, and execs the bot. Root-owned host mounts stay writable that way.
 
 If `.env` still has a PostgreSQL `DATABASE_URL` and no `DATABASE_PATH`, the script exits before `docker compose down`. Export `warning_entries` and `visa_reminders` first.
 
