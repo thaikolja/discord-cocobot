@@ -1,24 +1,20 @@
 # Changelog
 
-From time to time, a new coconut falls from the tree, and we need to update the changelog. This file serves as a historical record of all changes made to the project, including new features, bug
-fixes, and improvements. Each entry is categorized by version number and includes a brief description of the chan-- man, you're all developers, otherwise you wouldn't be reading this; you
-know how this shit works.
+From time to time, a new coconut falls from the tree, and we need to update the changelog. This file serves as a historical record of all changes made to the project, including new features, bug fixes, and improvements. Each entry is categorized by version number and includes a brief description of the change. You're all developers; you know how this shit works.
 
 ## v3.9.0
-
-
 
 ### What's Changed
 
 * feat(translate): show input and output in a stacked embed [e4f25b4](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/e4f25b4ef38938c4fa1adc97087b2d3c98b3d3be)
 * show input and detected languages [d6182b3](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/d6182b3ed3e2aec63170c153126f7d5b26182156)
-* fix(leave): default LEAVE_PUBLIC_ANNOUNCEMENTS to False [78049f6](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/78049f69a05c7878e457e11ae451ed7fcd68fbb2)
-* feat(leave): toggle public leave lines with LEAVE_PUBLIC_ANNOUNCEMENTS [82f4817](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/82f4817f55f9c68d65cb5ac002e0ec6fe91f8d5c)
-* fix(deploy): reset origin/main on the host so dirty .env.example cannot block pull [91520e9](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/91520e98bbf9a724330af3944e65628fb7f556e1)
+* fix(leave): default `LEAVE_PUBLIC_ANNOUNCEMENTS` to False [78049f6](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/78049f69a05c7878e457e11ae451ed7fcd68fbb2)
+* feat(leave): toggle public leave lines with `LEAVE_PUBLIC_ANNOUNCEMENTS` [82f4817](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/82f4817f55f9c68d65cb5ac002e0ec6fe91f8d5c)
+* fix(deploy): reset origin/main on the host so dirty `.env.example` cannot block pull [91520e9](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/91520e98bbf9a724330af3944e65628fb7f556e1)
 * chore(release): document v3.9.0 GitLab main → deploy.sh Docker path [12602ab](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/12602ab255335bae333f266003cea945019da488)
-* feat(warn): replace resetwarnings with /unwarn and drop /reset-reminder [b487f3d](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/b487f3d47b8a1d813494ae879e0d923fdaca93a6)
-* fix(commands): ignore prefix text and debounce the @cocobot info card [21e0917](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/21e091720b3709d9a27a176e699b29693104ed44)
-* fix(commands): drop all prefix commands and send the @cocobot card once [2cbe20b](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/2cbe20b3059f630c7f424c81a915f698e9fa1fc3)
+* feat(warn): replace resetwarnings with `/unwarn` and drop `/reset-reminder` [b487f3d](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/b487f3d47b8a1d813494ae879e0d923fdaca93a6)
+* fix(commands): ignore prefix text and debounce the **@cocobot** info card [21e0917](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/21e091720b3709d9a27a176e699b29693104ed44)
+* fix(commands): drop all prefix commands and send the **@cocobot** card once [2cbe20b](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/2cbe20b3059f630c7f424c81a915f698e9fa1fc3)
 * feat(leave): post fun leave lines in the member's last text channel [856854a](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/856854a10f8dc8bf2c6116816af2215774ebe0e1)
 * fix(permissions): send permission denials as ephemeral replies only [a93d4c0](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/a93d4c05ce92f3f0752c25dd36cbf93a99f0be66)
 * feat(leave): prefix leave lines, 10 Imperium codas, staff simulate, #logs [8aef0e2](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/8aef0e2397dccbdcbb1169a84ab2e69218a364a0)
