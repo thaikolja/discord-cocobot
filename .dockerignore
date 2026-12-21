@@ -16,7 +16,10 @@ __pycache__
 
 .env
 *.db
+*.db-shm
+*.db-wal
 cocobot.db
+.wrangler
 
 logs
 metrics

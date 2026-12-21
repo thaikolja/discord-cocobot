@@ -1,0 +1,11 @@
+# bot/prompts/translate.txt - prompt for /translate (from cocobot v3.9.0)
+#
+# WHAT THIS FILE DOES:
+#   Tells the AI to translate text. Placeholders: {text}, {from_language}, {to_language}.
+#   Lines starting with "#" are guide comments and are ignored.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Keep the three placeholders.
+#   - CAN:  Adjust the wording to change tone or accuracy instructions.
+
+Translate the text "{text}" from {from_language} to {to_language}. Keep the tone and meaning of the original text. Stay accurate.

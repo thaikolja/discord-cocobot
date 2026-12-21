@@ -1,0 +1,13 @@
+# logs/.gitignore - log folder
+#
+# WHAT THIS FILE DOES:
+#   Ignores all runtime files in this folder but keeps the folder itself in Git.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Nothing.
+#   - CAN:  Delete the `*` line if you want to commit files from this folder.
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   (none)
+*
+!.gitignore

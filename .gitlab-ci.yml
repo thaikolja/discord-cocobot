@@ -1,54 +1,65 @@
-# Production: push/merge to `main` → pytest → SSH → $REMOTE_SCRIPT_PATH
-# GitLab CI/CD variables (masked/protected as appropriate):
-#   SSH_PRIVATE_KEY   private key that can log in as SSH_USER
-#   SSH_HOST          production hostname
-#   SSH_USER          remote user
-#   REMOTE_SCRIPT_PATH  absolute path, normally /opt/discord/cocobot/deploy.sh
-# The SSH step hard-resets the host checkout to origin/main (keeps untracked
-# .env) so a dirty .env.example cannot block the pull, then runs deploy.sh.
+# .gitlab-ci.yml - GitLab CI
+#
+# WHAT THIS FILE DOES:
+#   1. Lint: ruff checks formatting and the shared style rules.
+#   2. Test: pytest runs the app's tests.
+#   3. Deploy: on main, after both succeed, SSH to the production host and
+#      run the existing deploy script. Same variables as before:
+#      SSH_PRIVATE_KEY, SSH_HOST, SSH_USER, REMOTE_SCRIPT_PATH.
+#   4. Docs: last stage. Rebuilds docs/how-to and the static site in docs/.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Set those four variables in GitLab CI/CD settings (masked).
+#   - CAN:  Change the Python image version (python:3.10 - python:3.15).
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   Stages: lint, test, deploy, docs
 
 stages:
+  - lint
   - test
   - deploy
+  - docs
+
+default:
+  image: python:3.12-slim
+  cache:
+    key: pip-cache
+    paths:
+      - .cache/pip
 
 variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  # Production SSH. Values come from GitLab CI/CD variables.
   SSH_PRIVATE_KEY: $SSH_PRIVATE_KEY
   SSH_HOST: $SSH_HOST
   SSH_USER: $SSH_USER
   REMOTE_SCRIPT_PATH: $REMOTE_SCRIPT_PATH
 
-cache:
-  paths:
-    - .venv/
+# Formatting rules only. No tests and no compile step.
+lint:
+  stage: lint
+  script:
+    - pip install --upgrade pip
+    - pip install "ruff>=0.8"
+    - ruff format --check .
+    - ruff check .
 
+# Main usage of the app.
 test:
   stage: test
-  image: python:3.13-slim
-  before_script:
-    - python -m venv .venv
-    - source .venv/bin/activate
-    - pip install --upgrade pip
-    - pip install -r requirements.txt
   script:
-    - export DISCORD_BOT_TOKEN=test_token
-    - export DISCORD_SERVER_ID=test_server_id
-    - export DISCORD_BOT_ID=test_bot_id
-    - export WEATHERAPI_API_KEY=test_key
-    - export CURRENCYAPI_API_KEY=test_key
-    - export LOCALTIME_API_KEY=test_key
-    - export GEMINI_API_KEY=test_key
-    - export ACQIN_API_KEY=test_key
-    - export GROQ_API_KEY=test_key
-    - export DEEPSEEK_API_KEY=test_key
-    - export DEEPSEEK_MODEL=deepseek-test-model
-    - export ENVIRONMENT=testing
-    - export TESTING=1
-    - pytest tests/ -v
+    - pip install --upgrade pip
+    - pip install pytest
+    - pip install -e .
+    - pytest tests -q
 
+# Push to main only. Lint and test must already have passed.
 deploy:
   stage: deploy
   image: alpine:latest
   needs:
+    - lint
     - test
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
@@ -65,3 +76,14 @@ deploy:
     - ssh-keyscan "$SSH_HOST" >> ~/.ssh/known_hosts
   script:
     - ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "set -e; cd \"\$(dirname '$REMOTE_SCRIPT_PATH')\" && git fetch origin && git reset --hard origin/main && bash '$REMOTE_SCRIPT_PATH'"
+
+# Last stage. Earlier stages must succeed. On main, deploy runs before this.
+docs:
+  stage: docs
+  script:
+    - python scripts/build_howto.py
+  artifacts:
+    name: cocobot-how-to
+    paths:
+      - docs
+    expire_in: 2 weeks

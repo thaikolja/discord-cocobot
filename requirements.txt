@@ -1,18 +1,29 @@
-aiohttp~=3.10
-audioop-lts~=0.2.1; python_version >= '3.13'
-bleach~=6.1
-discord.py~=2.6
-fuzzywuzzy~=0.18
-google-genai>=1.0
-groq>=0
-humanize~=4.11
-openai>=1  # Required for DeepSeek's OpenAI-compatible API client
-psycopg2-binary>=2.9
-pytest>=8
-pytest-asyncio>=0
-pytest-mock~=3.14
-python-dotenv~=1.0
-redis>=5
-requests~=2.32.3
-requests-mock~=1.11
-SQLAlchemy~=2.0
+# requirements.txt - Python dependencies
+#
+# WHAT THIS FILE DOES:
+#   Lists the packages the bot needs, for `pip install -r requirements.txt`.
+#
+# WHAT YOU MUST / CAN DO HERE:
+#   - MUST: Nothing. The defaults are enough to run the bot.
+#   - CAN:  Install with `pip install -r requirements.txt` or use `pip install -e .` (pyproject.toml).
+#   - CAN:  Add packages your own bot needs, and keep pyproject.toml in sync.
+#
+# AVAILABLE VARIABLES / EXPORTS:
+#   discord.py, python-dotenv, aiosqlite, httpx (core)
+#   google-genai, openai (LLM providers)
+
+# Core packages (always needed)
+discord.py>=2.4.0
+python-dotenv>=1.0.1
+aiosqlite>=0.20.0
+httpx>=0.27.0
+
+# LLM packages (only used if LLM_PROVIDER is set, but installed by default so everything works out of the box)
+# For Google (LLM_PROVIDER=google):
+google-genai>=1.0.0
+# For DeepSeek or Custom (LLM_PROVIDER=deepseek / custom):
+openai>=1.50.0
+
+# Testing
+pytest>=7.4.0
+ruff>=0.17.8

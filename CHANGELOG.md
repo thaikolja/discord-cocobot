@@ -2,6 +2,20 @@
 
 From time to time, a new coconut falls from the tree, and we need to update the changelog. This file serves as a historical record of all changes made to the project, including new features, bug fixes, and improvements. Each entry is categorized by version number and includes a brief description of the change. You're all developers; you know how this shit works.
 
+## v4.0.0
+
+### What's Changed
+
+* feat(docs): build static site and update how-to documentation structure [f1b8428](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/f1b8428db514cb7ea873b6e3d0a07af069595b8b)
+* refactor: remove deprecated scripts and unused files; add new prompt files for translation and summarization [1ae038d](https://gitlab.com/thailand-discord/bots/cocobot/-/commit/1ae038d236beb26c42f6bc542ee62c2473e5bda0)
+* feat(leave): restore member leave lines and /simulate-leave
+* fix(config): refuse a PostgreSQL DATABASE_URL when DATABASE_PATH is empty
+* fix(deploy): restore deploy.sh and scripts/deploy-as-docker.sh for the single-container stack
+* chore(data): store the SQLite database at data/cocobot.db
+* docs(release): restore AGENTS.md, CONTRIBUTING.md, and the v4.0.0 changelog
+
+---
+
 ## v3.9.0
 
 ### What's Changed
