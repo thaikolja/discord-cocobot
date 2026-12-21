@@ -202,6 +202,31 @@ class ConfigAliasTests(EnvIsolatedTest):
         # Path
         self.assertEqual(cfg.database_path, PROJECT_ROOT / "cocobot.db")
 
+    # Postgres DATABASE_URL
+    def test_postgres_database_url_is_rejected(self) -> None:
+        """
+        A PostgreSQL DATABASE_URL does not start the bot on an empty SQLite file.
+
+        @returns {None} Returns nothing.
+        """
+        # Import
+        from core.config import Config
+
+        # Production-shaped URL. The password must not appear in the error.
+        os.environ.update(
+            DISCORD_TOKEN="t",
+            DISCORD_GUILD_ID="1",
+            DATABASE_URL="postgresql://cocobot:secret@db:5432/cocobot",
+        )
+        # Refuse
+        with self.assertRaises(ValueError) as caught:
+            # Load
+            Config.from_env()
+        # Says what to do
+        self.assertIn("PostgreSQL", str(caught.exception))
+        # Does not echo the URL
+        self.assertNotIn("secret", str(caught.exception))
+
     # Feature defaults
     def test_feature_defaults(self) -> None:
         """
@@ -478,11 +503,6 @@ class HelperTests(unittest.TestCase):
 
         @returns {None} Returns nothing.
         """
-        # v4.0.0 does not ship cogs/leave.py. GitLab main still has it.
-        if not (
-            Path(__file__).resolve().parents[1] / "bot" / "cogs" / "leave.py"
-        ).is_file():
-            self.skipTest("cogs/leave.py is not part of v4.0.0")
         # Import
         from bot.cogs.leave import (
             LeaveMessageDeck,
@@ -1405,6 +1425,7 @@ class CommandLogicTests(DBTestCase):
             "summarize": ["limit"],
             "warn": ["user", "reason"],
             "unwarn": ["user", "all"],
+            "simulate-leave": ["user"],
         }
         # Same set
         self.assertEqual(set(cmds), set(expected))
@@ -1599,11 +1620,6 @@ class ListenerTests(DBTestCase):
 
         @returns {None} Returns nothing.
         """
-        # v4.0.0 does not ship cogs/leave.py. GitLab main still has it.
-        if not (
-            Path(__file__).resolve().parents[1] / "bot" / "cogs" / "leave.py"
-        ).is_file():
-            self.skipTest("cogs/leave.py is not part of v4.0.0")
         # Import
         from bot.cogs.leave import LeaveCog
 
@@ -1683,6 +1699,7 @@ class StartupTests(DBTestCase):
             "SummarizeCog",
             "WarnCog",
             "EventsCog",
+            "LeaveCog",
         }
         # All loaded
         self.assertEqual(loaded, expected)

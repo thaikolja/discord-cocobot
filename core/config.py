@@ -35,6 +35,7 @@ BACKWARD-COMPATIBLE ALIASES (from cocobot v3.x):
   DISCORD_BOT_TOKEN -> DISCORD_TOKEN, DISCORD_SERVER_ID -> DISCORD_GUILD_ID,
   GEMINI_API_KEY -> GOOGLE_API_KEY, GEMINI_MODEL -> GOOGLE_MODEL,
   DATABASE_URL=sqlite:///file.db -> DATABASE_PATH
+  A postgres:// or postgresql:// DATABASE_URL is refused when DATABASE_PATH is empty.
 
 EXAMPLE:
   from core.config import Config
@@ -223,7 +224,12 @@ def _database_path_from_env() -> Path:
     """
     Finds the SQLite database path: DATABASE_PATH, otherwise an old sqlite:/// DATABASE_URL, otherwise data/cocobot.db.
 
+    A postgres:// or postgresql:// DATABASE_URL is refused when DATABASE_PATH is empty,
+    so a deploy cannot throw away the Postgres warning history and start on an empty file.
+
     @returns {Path} The absolute database path.
+    @raises {ValueError} If DATABASE_URL names PostgreSQL and DATABASE_PATH is empty.
+        The message does not include the URL.
     """
     # Read the current setting
     raw = _get_str("DATABASE_PATH")
@@ -231,10 +237,19 @@ def _database_path_from_env() -> Path:
     if not raw:
         # Read the old URL
         url = _get_str("DATABASE_URL")
-        # Only SQLite URLs can be used; Postgres URLs are ignored because cocobot v4 is SQLite-only
+        # Only SQLite URLs can be used as a path
         if url.startswith("sqlite:///"):
             # Strip the sqlite:/// prefix to get the file path
             raw = url[len("sqlite:///") :]
+        # Postgres is the production database before v4. Do not pretend it is SQLite.
+        elif url.startswith("postgres://") or url.startswith("postgresql://"):
+            # Stop before an empty data/cocobot.db replaces the warning history
+            raise ValueError(
+                "DATABASE_URL points at PostgreSQL, and DATABASE_PATH is empty. "
+                "cocobot 4.0.0 stores warnings and visa reminders in SQLite. "
+                "Export warning_entries and visa_reminders, set DATABASE_PATH "
+                "(default data/cocobot.db), and remove the PostgreSQL DATABASE_URL."
+            )
     # Use the default if nothing usable was found
     path = Path(raw or "data/cocobot.db")
     # Make relative paths relative to the project folder

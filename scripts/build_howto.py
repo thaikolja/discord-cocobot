@@ -852,7 +852,9 @@ Names read from `core/config.py`:
 {key_rows}
 
 `LEAVE_PUBLIC_ANNOUNCEMENTS` and `LEAVE_LOG_CHANNEL_ID` are read by config.
-This tree has no `bot/cogs/leave.py`, so nothing posts a leave line yet.
+`bot/cogs/leave.py` posts the professional line on every human leave. The fun
+line is posted in the member's last text channel only when
+`LEAVE_PUBLIC_ANNOUNCEMENTS` is `true`. `/simulate-leave` previews a fun line.
 
 Weather, time, exchange rates, and pollution cache results for 10 minutes.
 `CACHE_BYPASS_PRIVILEGED` lets owners, admins, and moderators skip that cache.

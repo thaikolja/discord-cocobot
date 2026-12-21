@@ -2,7 +2,18 @@
 # Keep this in step with [tool.ruff] in pyproject.toml and .editorconfig.
 max-line-length = 88
 extend-ignore = E203, E501, W503
-exclude = build, .venv, __pycache__, .git
+exclude =
+    build,
+    dist,
+    .venv,
+    venv,
+    __pycache__,
+    .git,
+    .wrangler,
+    docs,
+    data,
+    logs,
+    *.egg-info
 per-file-ignores =
     tests/test_example.py: E402
     tests/test_cocobot_features.py: E402

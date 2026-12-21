@@ -21,6 +21,8 @@ Works on Python 3.10 - 3.15.
 | /warn <user> [reason] | Moderator warning. Third warning = kick. Optional warned role. |
 | /unwarn <user> [all] | Clears a member's warnings, or wipes all warnings with all: True. |
 | /hello | Greets you and counts greetings in SQLite. |
+| /simulate-leave [user] | Staff preview of a fun leave line. Nobody is removed. |
+| Member leaves | Professional line in the log channel. Fun line in their last text channel only when `LEAVE_PUBLIC_ANNOUNCEMENTS=true`. |
 | @cocobot (mention only) | The "🥥 Cocobot at your service!" info card. The card says v4.0.0. |
 | "visa" in #visa | One-time reminder to mention your nationality. |
 | "tate" in a message | Bottom G GIF, 3-minute cooldown per user. |
@@ -87,7 +89,7 @@ sudo systemctl status cocobot
 journalctl -u cocobot -f     # logs, for when it inevitably isn't your fault
 ```
 
-Upgrading from v3.x? Stop the old bot and copy your old `.env` over. If your old database was SQLite and you want to keep warnings and visa reminders, copy it to `data/cocobot.db`; the tables have the same names and columns. If you ran Postgres, export the `warning_entries` and `visa_reminders` tables first.
+Upgrading from v3.x? Stop the old bot and copy your old `.env` over. If your old database was SQLite and you want to keep warnings and visa reminders, copy it to `data/cocobot.db`; the tables have the same names and columns. If you ran Postgres, export the `warning_entries` and `visa_reminders` tables first, set `DATABASE_PATH`, and remove the PostgreSQL `DATABASE_URL`. Startup refuses that URL while `DATABASE_PATH` is empty, so a deploy cannot replace the warning history with a blank SQLite file.
 
 ### Option 2: Run it via Docker
 
@@ -121,7 +123,9 @@ The container runs as a non-root user, `./data` (SQLite) and `./logs` are mounte
 | Path | What it is |
 | --- | --- |
 | `core/` | Framework engine: config, logging, bot class, SQLite, SQLite cache, REST client, LLM adapters. Usually leave it alone. |
-| `bot/cogs/` | One file per feature: weather, time, exchangerate, pollution, translate, transliterate, learn, summarize, warn, events, hello. A file whose name starts with `_` is not loaded. |
+| `bot/cogs/` | One file per feature: weather, time, exchangerate, pollution, translate, transliterate, learn, summarize, warn, events, leave, hello. A file whose name starts with `_` is not loaded. |
+| `data/` | Runtime SQLite database, `data/cocobot.db`. The folder is in Git. The database file is not. |
+| `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md` | Agent guide, contribution rules, and the Conventional Commit release history. |
 | `bot/services/` | External APIs (WeatherAPI, ipgeolocation, currencyapi, WAQI) and the AI helper. |
 | `bot/db/` | `schema.sql` and SQLite queries for warnings and visa reminders. |
 | `bot/prompts/` | AI prompts for translate, transliterate and summarize. |
@@ -140,8 +144,8 @@ Checked against [thailand-discord/bots/cocobot](https://gitlab.com/thailand-disc
 
 ### Still here
 
-- Slash commands: `/weather`, `/time`, `/exchangerate`, `/pollution`, `/translate`, `/transliterate`, `/learn`, `/summarize`, `/warn`, `/unwarn`, `/hello`.
-- Listeners from the old `bot.py`: the `#visa` reminder, the tate GIF, the @Nal image, and the bare `@cocobot` info card. The card reports **v4.0.0**.
+- Slash commands: `/weather`, `/time`, `/exchangerate`, `/pollution`, `/translate`, `/transliterate`, `/learn`, `/summarize`, `/warn`, `/unwarn`, `/hello`, `/simulate-leave`.
+- Listeners from the old `bot.py`: the `#visa` reminder, the tate GIF, the @Nal image, the bare `@cocobot` info card, and member leave lines. The card reports **v4.0.0**. Fun leave lines stay off unless `LEAVE_PUBLIC_ANNOUNCEMENTS=true`. The professional line goes to `LEAVE_LOG_CHANNEL_ID`.
 - API results for weather, time, exchange rates, and pollution are cached for 10 minutes. Server owners, admins, and moderators still skip that cache.
 - `/warn` and `/unwarn` stay staff-only. The third warning still kicks.
 
@@ -153,7 +157,6 @@ Startup loads every `bot/cogs/*.py` file. A name that starts with `_` is ignored
 
 The GitLab bot still has these. v4.0.0 does not ship them:
 
-- `cogs/leave.py`: member leave lines, `/simulate-leave`, `LEAVE_PUBLIC_ANNOUNCEMENTS`, `LEAVE_LOG_CHANNEL_ID`.
 - `cogs/admin.py`: the empty admin cog.
 - Postgres, Redis, SQLAlchemy, and the `DATABASE_URL` / `REDIS_URL` / `CACHE_TTL` settings. The database is `DATABASE_PATH` (default `data/cocobot.db`).
 - Per-command `TRANSLATE_*` and `TRANSLITERATE_*` provider variables from v3.7.0. Translate and transliterate use `GOOGLE_API_KEY` (`GEMINI_API_KEY` still works). Summarize still uses `SUMMARY_PROVIDER`.

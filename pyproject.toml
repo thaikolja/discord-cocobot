@@ -57,6 +57,9 @@ dev = ["build>=1.0", "ruff>=0.8", "flake8>=7"]
 [project.scripts]
 cocobot = "main:main"
 
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+
 [tool.ruff]
 line-length = 88
 target-version = "py310"

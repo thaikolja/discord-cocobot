@@ -99,7 +99,7 @@ def main() -> None:
     # Try to load the configuration and catch missing or invalid values
     try:
         # Read all settings from the environment variables
-        config = Config.from_env()
+        config: Config = Config.from_env()
     # React if a required value is missing or invalid
     except ValueError as error:
         # Show the configuration problem with hints
@@ -186,11 +186,11 @@ def main() -> None:
         raise
     # Catch anything else that goes wrong at startup
     except (
-            discord.DiscordException,
-            TypeError,
-            AttributeError,
-            LookupError,
-            KeyError,
+        discord.DiscordException,
+        TypeError,
+        AttributeError,
+        LookupError,
+        KeyError,
     ) as error:
         # Write the full traceback to the log file
         logger.exception("The bot could not be started")
