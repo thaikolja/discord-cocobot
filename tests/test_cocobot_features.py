@@ -1018,7 +1018,7 @@ class CommandLogicTests(DBTestCase):
         # Text
         text = i.response.send_message.call_args.args[0]
         # Result
-        self.assertIn("`2` **USD** is currently `70.25` **THB**", text)
+        self.assertIn("`2.00` **USD** is currently `70.25` **THB**", text)
         # Second call uses cache
         i2 = make_interaction(guild=False)
         # Call
@@ -1039,7 +1039,7 @@ class CommandLogicTests(DBTestCase):
     # /exchangerate names and decimals
     async def test_exchangerate_names_and_decimals(self) -> None:
         """
-        Major currency names resolve, and comma and dot are the same decimal mark.
+        Major currency names resolve. A comma groups thousands and a dot is the decimal.
 
         @returns {None} Returns nothing.
         """
@@ -1076,24 +1076,41 @@ class CommandLogicTests(DBTestCase):
         cog = ExchangerateCog(bot)
         # Interaction
         i = make_interaction(guild=False)
-        # Name plus a comma decimal
-        await cog.exchangerate_command.callback(cog, i, "dollar", "baht", "1,5")
+        # Name plus a decimal amount
+        await cog.exchangerate_command.callback(cog, i, "dollar", "baht", "1.5")
         # Text
         text = i.response.send_message.call_args.args[0]
-        # 1.5 * 10
-        self.assertIn("`1.5` **USD** is currently `15.0` **THB**", text)
+        # 1.5 * 10, with the typed names because they are not the codes
+        self.assertIn(
+            "`1.50` **USD (dollar)** is currently `15.00` **THB (baht)**", text
+        )
         # The API sees codes, not the words
         self.assertIn("base_currency=USD", seen["url"])
         self.assertIn("currencies=THB", seen["url"])
-        # The same amount with a dot
+        # The same amount with another pair of names
         i_dot = make_interaction(guild=False)
         # Call
         await cog.exchangerate_command.callback(cog, i_dot, "Euro", "Yen", "1.5")
-        # Same number, other major names
+        # Same number, other major names, keeping the typed capitalization
         self.assertIn(
-            "`1.5` **EUR** is currently `15.0` **JPY**",
+            "`1.50` **EUR (Euro)** is currently `15.00` **JPY (Yen)**",
             i_dot.response.send_message.call_args.args[0],
         )
+        # A comma in the input groups thousands. The reply always has two decimals.
+        i_group = make_interaction(guild=False)
+        # 1000 * 10
+        await cog.exchangerate_command.callback(cog, i_group, "usd", "baht", "1,000")
+        # Codes stay bare. The name is added only on baht.
+        self.assertIn(
+            "`1,000.00` **USD** is currently `10,000.00` **THB (baht)**",
+            i_group.response.send_message.call_args.args[0],
+        )
+        # A comma is not a decimal mark
+        i_comma = make_interaction(guild=False)
+        # Call
+        await cog.exchangerate_command.callback(cog, i_comma, "USD", "THB", "1,5")
+        # Rejected before the API
+        self.assertIn("Invalid amount", i_comma.response.send_message.call_args.args[0])
         # Not a currency
         i_bad = make_interaction(guild=False)
         # Call

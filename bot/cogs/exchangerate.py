@@ -4,8 +4,9 @@ bot.cogs.exchangerate - /exchangerate: convert between two currencies
 
 WHAT THIS FILE DOES:
   Adds /exchangerate [from_currency] [to_currency] [amount] (defaults USD, THB, 1).
-  Major names such as baht work as well as 3-letter codes. 1.5 and 1,5 are the same amount.
-  Uses currencyapi.com and replies "💰 `1` **USD** is currently `35.1` **THB** (Updated: ...)".
+  Major names such as baht work as well as 3-letter codes.
+  A comma groups thousands and a dot is the decimal. The reply always shows two decimal places.
+  Uses currencyapi.com and replies "💰 `1,000.00` **USD** is currently `35.10` **THB** (Updated: ...)".
   Rates are cached for 10 minutes in SQLite; server owners, admins and moderators skip the cache.
 
 WHAT YOU MUST / CAN DO HERE:
@@ -162,13 +163,58 @@ def _currency_code(value: str) -> str | None:
     return None
 
 
+# Define the currency label
+def _currency_label(raw: str, code: str) -> str:
+    """
+    Shows the code, and the typed name when that name is not the code.
+
+    @param {str} raw - What the user typed, such as dollar or USD.
+    @param {str} code - Resolved ISO code.
+    @returns {str} USD, or USD (dollar).
+    """
+    # Keep the user's capitalization and collapse extra spaces
+    typed = " ".join(raw.strip().split())
+    # usd and USD are already the abbreviation
+    if typed.casefold() == code.casefold():
+        # No parentheses
+        return code
+    # dollar is not USD, so show both
+    return f"{code} ({typed})"
+
+
+# Define the thousands-group check
+def _is_thousands(whole: str) -> bool:
+    """
+    Accepts digits, or digits with commas in groups of three.
+
+    @param {str} whole - The integer part, such as 1,000.
+    @returns {bool} True when the grouping is valid.
+    """
+    # No integer part
+    if not whole:
+        # Reject it
+        return False
+    # Plain digits need no grouping check
+    if "," not in whole:
+        # 1000 is fine
+        return whole.isdigit()
+    # 1,000 or 12,345,678
+    parts = whole.split(",")
+    # The first group is 1 to 3 digits
+    if not parts[0].isdigit() or not 1 <= len(parts[0]) <= 3:
+        # Reject 0001 or an empty group
+        return False
+    # Every later group is exactly three digits
+    return all(len(part) == 3 and part.isdigit() for part in parts[1:])
+
+
 # Define the amount parser
 def _parse_amount(amount: str | int | float) -> float | None:
     """
-    Reads an amount. A comma and a dot are the same decimal mark.
+    Reads an amount. A comma groups thousands and a dot is the decimal mark.
 
     @param {str | int | float} amount - User input, or a number from a direct call.
-    @returns {float | None} The number, or None when it is not a single decimal.
+    @returns {float | None} The number, or None when the text is not that form.
     """
     # Bool is an int subclass and is not an amount
     if isinstance(amount, bool):
@@ -182,28 +228,36 @@ def _parse_amount(amount: str | int | float) -> float | None:
             return None
         # Use the number
         return float(amount)
-    # The slash command sends text so a comma can get through
+    # The slash command sends text
     if not isinstance(amount, str):
         # Reject anything else
         return None
-    # Treat both marks as the decimal point
-    text = amount.strip().replace(",", ".")
-    # Two marks would be a thousands separator, which this command does not use
-    if text.count(".") > 1:
-        # Reject it
-        return None
+    # Trim only the ends. A space is not a thousands separator
+    text = amount.strip()
     # Optional leading minus
-    body = text[1:] if text.startswith("-") else text
-    # Empty, or a bare decimal mark
-    if not body or body == ".":
+    sign = ""
+    # Negative amount
+    if text.startswith("-"):
+        # Remember the sign
+        sign = "-"
+        # Check the rest
+        text = text[1:]
+    # Empty, or more than one decimal mark
+    if not text or text.count(".") > 1:
         # Reject it
         return None
-    # Digits and one decimal mark only
-    if not all(char.isdigit() or char == "." for char in body):
-        # Reject letters and extra signs
+    # Split the decimal off so commas can only group the integer part
+    whole, dot, frac = text.partition(".")
+    # A dot must be followed by digits
+    if dot and not frac.isdigit():
+        # Reject 1. and 1.2.3
         return None
-    # Parse
-    value = float(text)
+    # 1,000 is valid. 1,5 is not a thousands group
+    if not _is_thousands(whole):
+        # Reject it
+        return None
+    # Drop the grouping commas and keep the dot
+    value = float(sign + whole.replace(",", "") + (dot + frac if dot else ""))
     # NaN and infinity are not money
     if not math.isfinite(value):
         # Reject them
@@ -215,17 +269,13 @@ def _parse_amount(amount: str | int | float) -> float | None:
 # Define the amount formatter
 def _format_amount(amount: float) -> str:
     """
-    Shows a whole amount without a trailing decimal.
+    Shows two decimal places, with commas between thousands.
 
-    @param {float} amount - Parsed amount.
-    @returns {str} Display text.
+    @param {float} amount - Parsed amount or converted value.
+    @returns {str} Display text such as 3.00 or 1,000.00.
     """
-    # Keep today's "2" rather than "2.0"
-    if amount.is_integer():
-        # Whole number
-        return str(int(amount))
-    # Drop binary noise and trailing zeros
-    return f"{amount:.10f}".rstrip("0").rstrip(".")
+    # Two places even when both are zero
+    return f"{round(amount, 2):,.2f}"
 
 
 # Define the exchange rate cog
@@ -253,7 +303,7 @@ class ExchangerateCog(commands.Cog):
     @app_commands.describe(
         from_currency="Source currency: a code or a name, such as USD or baht (Default: USD)",
         to_currency="Target currency: a code or a name, such as THB or euro (Default: THB)",
-        amount="Amount to convert. 1.5 and 1,5 are the same (Default: 1)",
+        amount="Amount to convert. Comma groups thousands, dot is the decimal (Default: 1)",
     )
     # Define the handler
     async def exchangerate_command(
@@ -269,7 +319,7 @@ class ExchangerateCog(commands.Cog):
         @param {discord.Interaction} interaction - The slash command interaction.
         @param {str} from_currency - Source code or major name (default USD).
         @param {str} to_currency - Target code or major name (default THB).
-        @param {str} amount - Amount to convert. Comma and dot are both the decimal mark.
+        @param {str} amount - Amount to convert. Comma groups thousands and a dot is the decimal.
         @returns {None} Returns nothing.
         """
         # Resolve baht, dollar, and the other major names to ISO codes
@@ -286,22 +336,26 @@ class ExchangerateCog(commands.Cog):
             # Exit the command early
             return
 
-        # Read the amount. A comma and a dot are the same decimal mark
+        # Read the amount. A comma groups thousands and a dot is the decimal
         parsed_amount = _parse_amount(amount)
         # Reject anything that is not one finite number
         if parsed_amount is None:
-            # Tell the user both marks are accepted
+            # Tell the user which marks are which
             await interaction.response.send_message(
-                f"{ERROR_MESSAGE} Invalid amount. Use a number like `1.5` or `1,5`."
+                f"{ERROR_MESSAGE} Invalid amount. Use a number like `1,000.00` or `3.00`."
             )
             # Exit the command early
             return
 
+        # USD (dollar) when the user did not type the code
+        from_label = _currency_label(from_currency, from_code)
+        # Same for the target
+        to_label = _currency_label(to_currency, to_code)
         # Use the codes from here on
         from_currency = from_code
         # Same for the target
         to_currency = to_code
-        # Whole amounts stay bare, so 2 does not become 2.0
+        # Always two decimal places, so 2 becomes 2.00
         amount_text = _format_amount(parsed_amount)
 
         # Build the cache key
@@ -369,9 +423,11 @@ class ExchangerateCog(commands.Cog):
 
                 # Calculate the converted value and round it to 2 decimal places
                 value = round(data["data"][to_currency]["value"] * parsed_amount, 2)
+                # Same two-decimal grouping as the amount
+                value_text = _format_amount(value)
 
                 # Construct the output message
-                output = f"💰 `{amount_text}` **{from_currency}** is currently `{value}` **{to_currency}** (Updated: {updated_humanized})"
+                output = f"💰 `{amount_text}` **{from_label}** is currently `{value_text}` **{to_label}** (Updated: {updated_humanized})"
 
             # Send the output message to the user
             await interaction.response.send_message(output)
