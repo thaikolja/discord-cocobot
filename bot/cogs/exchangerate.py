@@ -378,13 +378,13 @@ class ExchangerateCog(commands.Cog):
 
         # Handle any unexpected errors
         except (
-                discord.DiscordException,
-                OSError,
-                RuntimeError,
-                ValueError,
-                KeyError,
-                TypeError,
-                TimeoutError,
+            discord.DiscordException,
+            OSError,
+            RuntimeError,
+            ValueError,
+            KeyError,
+            TypeError,
+            TimeoutError,
         ) as e:
             # Build the generic error message
             output = (
